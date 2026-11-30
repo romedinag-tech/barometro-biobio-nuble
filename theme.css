@@ -42,11 +42,14 @@ a{color:var(--acc)}
 
 /* Portada */
 #portada.on{display:flex}
-#portada{position:relative;min-height:calc(100vh - var(--nav-h));align-items:center;color:#fff;
-  background:linear-gradient(90deg,rgba(8,12,18,.88) 0%,rgba(8,12,18,.62) 46%,rgba(8,12,18,.18) 100%),
-             var(--foto,linear-gradient(135deg,#1d5f8c 0%,#2a3d4f 50%,#a8452c 100%));
-  background-size:cover;background-position:center}
-#portada .hero{max-width:1180px;margin:0 auto;padding:60px 28px;width:100%}
+#portada{position:relative;min-height:calc(100vh - var(--nav-h));align-items:center;color:#fff;overflow:hidden;
+  background:linear-gradient(135deg,#1d5f8c 0%,#2a3d4f 50%,#a8452c 100%)}
+#portada .fondos,#portada .fondos div{position:absolute;inset:0}
+#portada .fondos div{background-size:cover;background-position:center;opacity:0;transition:opacity 1.8s ease}
+#portada .fondos div.on{opacity:1}
+#portada::after{content:"";position:absolute;inset:0;z-index:1;
+  background:linear-gradient(90deg,rgba(8,12,18,.88) 0%,rgba(8,12,18,.62) 46%,rgba(8,12,18,.18) 100%)}
+#portada .hero{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:60px 28px;width:100%}
 #portada .kicker{font:600 12px var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:#ffc9a6}
 #portada h1{font-family:var(--font-display);font-weight:600;font-size:clamp(34px,5vw,56px);line-height:1.08;margin:10px 0 14px;max-width:780px}
 #portada h1 span{color:#ffb27f}
@@ -61,7 +64,8 @@ a{color:var(--acc)}
 #portada .pcard b{display:block;font-size:14.5px;margin-bottom:3px}
 #portada .pcard small{color:rgba(255,255,255,.78);font-size:12.5px;line-height:1.35;display:block}
 #portada .brandline{margin-top:30px;font-size:12px;color:rgba(255,255,255,.7)}
-.fotocred{position:absolute;right:12px;bottom:8px;font-size:10.5px;color:rgba(255,255,255,.7)}
+.fotocred{position:absolute;z-index:2;right:12px;bottom:8px;font-size:10.5px;color:rgba(255,255,255,.75);max-width:60%;text-align:right}
+.fotocred a{color:inherit}
 
 /* Tarjetas, KPI y controles */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px}

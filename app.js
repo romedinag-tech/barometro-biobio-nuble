@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 1;
+const V = 2;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -22,6 +22,7 @@ async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) 
   $('#navbtns').onclick = e => { const b = e.target.closest('[data-v]'); if (b) nav(b.dataset.v); };
   $('#pcards').innerHTML = E.modulos.map(m => `<div class="pcard" onclick="nav('${m.id}')"><b>${m.nombre}</b><small>${m.pregunta}</small></div>`).join('');
   portadaFacts();
+  portadaFotos();
   $('#tema').onclick = () => { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? '' : 'dark';
     localStorage.setItem('bbn-tema', d.dataset.theme); if (MAPA) { base(); dibujaMapa(); } panorama(); };
   nav(location.hash.slice(1) || 'portada');
@@ -30,6 +31,25 @@ async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) 
 
 function rel(id) { return VIN.relaciones.find(r => r.id === id); }
 function ultimo(r) { const c = Object.keys(r.cortes).sort(); return c[c.length - 1]; }
+
+/* Fotos de portada (Wikimedia Commons). Crédito y licencia obligatorios; el degradado encima es una adaptación. */
+const FOTOS = [
+  {src: 'img/biobio_biotren.jpg', lugar: 'Biotrén sobre el río Biobío, Concepción', autor: 'Marca Chile (Contra fotografía)', lic: 'CC BY-SA 2.0', licUrl: 'https://creativecommons.org/licenses/by-sa/2.0/', pag: 'https://commons.wikimedia.org/wiki/File:Puente_ferroviario_B%C3%ADob%C3%ADo.jpg'},
+  {src: 'img/nuble_catedral.jpg', lugar: 'Catedral de Chillán', autor: 'U.S. Geological Survey', lic: 'CC BY 2.0', licUrl: 'https://creativecommons.org/licenses/by/2.0/', pag: 'https://commons.wikimedia.org/wiki/File:Catedral_de_Chillan.jpg'},
+  {src: 'img/biobio_gran_concepcion.jpg', lugar: 'Gran Concepción desde Talcahuano', autor: 'Ivotoledo45', lic: 'CC BY-SA 4.0', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', pag: 'https://commons.wikimedia.org/wiki/File:Gran_Concepcion_15.JPG'},
+  {src: 'img/nuble_valle_itata.jpg', lugar: 'Viñas entre Trehuaco y Quirihue, valle del Itata', autor: 'Celinesteban', lic: 'CC BY-SA 3.0', licUrl: 'https://creativecommons.org/licenses/by-sa/3.0/', pag: 'https://commons.wikimedia.org/wiki/File:Vi%C3%B1as_entre_Trehuaco_y_Quirihue..JPG'},
+];
+function portadaFotos() {
+  const cont = $('#fondos');
+  cont.innerHTML = FOTOS.map((f, i) => `<div class="${i ? '' : 'on'}" style="background-image:url('${f.src}')"></div>`).join('');
+  const capas = cont.children;
+  let k = 0;
+  const cred = () => { const f = FOTOS[k];
+    $('#fotocred').innerHTML = `${f.lugar} · foto: <a href="${f.pag}" target="_blank" rel="noopener">${f.autor}</a>, <a href="${f.licUrl}" target="_blank" rel="noopener">${f.lic}</a>, vía Wikimedia Commons (con degradado)`; };
+  cred();
+  setInterval(() => { if (!$('#portada').classList.contains('on')) return;
+    capas[k].classList.remove('on'); k = (k + 1) % FOTOS.length; capas[k].classList.add('on'); cred(); }, 8000);
+}
 
 function portadaFacts() {
   const u = rel('universidad'), m = rel('migracion'), t = rel('trabajo');
