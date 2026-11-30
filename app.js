@@ -1,20 +1,20 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 2;
+const V = 3;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
 const REG = {'08': 'Biobío', '16': 'Ñuble'};
-const ESTADO = {base: 'medido', hub: 'en el hub', nueva: 'falta fuente', no: 'sin dato'};
+const ESTADO = {base: 'medido', pendiente: 'en proceso', hub: 'pedido al hub', nueva: 'falta fuente', no: 'descartado'};
 const VISTA = {kpi: 'cifra', mapa: 'mapa', flujos: 'flujos', serie: 'serie', matriz: 'matriz', ranking: 'ranking', tabla: 'tabla'};
 const cssv = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
-let E, VIN, GEO, NOM = {}, CEN = {};
+let E, VIN, GEO, IND, NOM = {}, CEN = {};
 
 async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) throw new Error(f); return r.json(); }
 
 (async function init() {
-  [E, VIN, GEO] = await Promise.all([carga('estructura.json'), carga('vinculos.json'), carga('comunas.geojson')]);
+  [E, VIN, GEO, IND] = await Promise.all([carga('estructura.json'), carga('vinculos.json'), carga('comunas.geojson'), carga('indicadores.json')]);
   GEO.features.forEach(f => { NOM[f.properties.cut] = f.properties.nombre; CEN[f.properties.cut] = [f.properties.lat, f.properties.lon]; });
   $('#ver').textContent = `datos al ${VIN.generado}`;
   // Navegación desde la arquitectura
@@ -24,7 +24,7 @@ async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) 
   portadaFacts();
   portadaFotos();
   $('#tema').onclick = () => { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? '' : 'dark';
-    localStorage.setItem('bbn-tema', d.dataset.theme); if (MAPA) { base(); dibujaMapa(); } panorama(); };
+    localStorage.setItem('bbn-tema', d.dataset.theme); nav(location.hash.slice(1) || 'portada'); };
   nav(location.hash.slice(1) || 'portada');
   window.addEventListener('hashchange', () => nav(location.hash.slice(1) || 'portada'));
 })();
@@ -123,7 +123,136 @@ function panorama() {
           <li>Lo que cae después de 2018 es la escuela de Ñuble en el Biobío (de 1,5 % a 1,1 %).</li>
         </ul></div>
     </div>
+    <h3 style="margin:26px 0 10px">Antes y después de 2018</h3>
+    <div class="grid g2">${antesDespues()}<div class="card"><h3>Inversión regional por habitante (P3)</h3>
+      <p class="help">FNDR ejecutado, pesos de 2025.</p>${IND.P3 ? kpiHTML(IND.P3[0]) : ''}
+      <div class="figfoot">${IND.P3 ? IND.P3[0].fuente + '. ' + IND.P3[0].nota : ''}</div></div></div>
     <h3 style="margin:26px 0 10px">Indicadores del módulo</h3>${fichas('panorama')}`;
+}
+
+/* P2: las relaciones medidas igual antes y después (escuela y migración), dumbbell por sentido */
+function antesDespues() {
+  const filas = [];
+  ['escolar', 'migracion'].forEach(id => { const r = rel(id), c = Object.keys(r.cortes).sort();
+    ['16', '08'].forEach(s => filas.push({lab: `${r.nombre} · ${REG[s]} → ${REG[s === '16' ? '08' : '16']}`, s,
+      a: r.cortes[c[0]].regiones[s].pct, d: r.cortes[c[c.length - 1]].regiones[s].pct, ca: c[0], cd: c[c.length - 1]})); });
+  const max = Math.max(...filas.map(f => Math.max(f.a, f.d))) * 1.1, W = 620, lab = 210, row = 40;
+  const sx = v => lab + (W - lab - 80) * v / max, ink = cssv('--ink'), mute = cssv('--mute');
+  const svg = `<svg viewBox="0 0 ${W} ${filas.length * row + 26}" width="100%" role="img" aria-label="Antes y después">
+    ${filas.map((f, i) => { const y = 24 + i * row, col = cssv('--r' + f.s); return `
+      <text x="0" y="${y + 4}" fill="${ink}" font-size="12.5">${f.lab}</text>
+      <line x1="${sx(f.a)}" x2="${sx(f.d)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="3" opacity=".5"/>
+      <circle cx="${sx(f.a)}" cy="${y}" r="5" fill="${cssv('--card')}" stroke="${col}" stroke-width="2"><title>${f.ca}: ${pct(f.a)}</title></circle>
+      <circle cx="${sx(f.d)}" cy="${y}" r="5.5" fill="${col}"><title>${f.cd}: ${pct(f.d)}</title></circle>
+      <text x="${Math.max(sx(f.a), sx(f.d)) + 9}" y="${y + 4}" fill="${mute}" font-size="11" font-family="IBM Plex Mono">${pct(f.a)} → ${pct(f.d)}</text>`; }).join('')}
+  </svg>`;
+  return `<div class="card"><h3>Vínculo con la otra región, antes y después (P2)</h3>
+    <p class="help">○ antes (escuela 2017; migración 2012–2017) · ● después (escuela 2025; migración 2019–2024).</p>${svg}
+    <div class="figfoot">Mineduc; INE, censos 2017 y 2024. Mismas definiciones que Vínculos.</div></div>`;
+}
+
+/* ---------- Vistas de datos genéricas (data/indicadores.json, hecho por motor/construye_indicadores.py) ---------- */
+const COL = k => ({'08': cssv('--r08'), '16': cssv('--r16'), BB: cssv('--acc'), CL: cssv('--mute')})[k] || cssv('--mute');
+function f(v, t) {
+  if (v == null || Number.isNaN(v)) return 's/d';
+  const o = d => ({minimumFractionDigits: d, maximumFractionDigits: d});
+  switch (t) {
+    case 'pct': return v.toLocaleString('es-CL', o(1)) + ' %';
+    case 'pct_signo': return (v > 0 ? '+' : '') + v.toLocaleString('es-CL', o(1)) + ' %';
+    case 'num_signo': return (v > 0 ? '+' : '') + Math.round(v).toLocaleString('es-CL');
+    case 'dec1': return v.toLocaleString('es-CL', o(1));
+    case 'dec2': return v.toLocaleString('es-CL', o(2));
+    default: return Math.round(v).toLocaleString('es-CL');
+  }
+}
+let PEND = [];
+function vistasModulo(modId, soloIds) {
+  const m = E.modulos.find(x => x.id === modId);
+  const ids = m.indicadores.map(i => i.id).filter(id => IND[id] && (!soloIds || soloIds.includes(id)) && id !== 'P3');
+  if (!ids.length) return '';
+  return `<div class="grid g2" style="margin-bottom:8px">${ids.flatMap(id => IND[id].map((v, k) => vistaHTML(id, v, k))).join('')}</div>`;
+}
+function vistaHTML(id, v, k) {
+  const ficha = E.modulos.flatMap(m => m.indicadores).find(i => i.id === id);
+  const tit = v.titulo || ficha.nombre, dom = `v_${id}_${k}`;
+  let cuerpo = '';
+  if (v.tipo === 'serie') cuerpo = serieSVG(v);
+  else if (v.tipo === 'ranking') cuerpo = rankingHTML(v);
+  else if (v.tipo === 'kpi') cuerpo = kpiHTML(v);
+  else if (v.tipo === 'mapa') { const cs = Object.keys(v.cortes);
+    cuerpo = `${cs.length > 1 ? `<div class="seg" data-mapa="${dom}" style="margin-bottom:8px">${cs.map((c, i) => `<button data-k="${c}" class="${i === cs.length - 1 ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
+      <div id="${dom}" class="map" style="height:420px"></div>`;
+    PEND.push({dom, v, corte: cs[cs.length - 1]}); }
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${tit}</h3><span class="mono" style="color:var(--mute);font-size:11px">${id}</span></div>
+    <p class="help">${v.unidad ? 'Unidad: ' + v.unidad : ''}</p>${cuerpo}
+    <div class="figfoot">${v.fuente || ''}${v.nota ? '. ' + v.nota : ''}</div></div>`;
+}
+function kpiHTML(v) {
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
+    <div class="kpi ${t.clave === '08' || t.clave === '16' ? 'r' + t.clave : ''}"><div class="lab">${t.lab}</div>
+    <div class="val">${f(t.val, t.fmt)}</div><div class="sub">${t.sub || ''}</div></div>`).join('')}</div>`;
+}
+function rankingHTML(v) {
+  const max = Math.max(...v.items.map(x => Math.abs(x[1])));
+  return `<table class="t">${v.items.map(([n, val, k]) => `<tr><td>${n}</td><td class="n">${f(val, v.fmt)}</td>
+    <td style="width:38%"><span class="bar" style="width:${100 * Math.abs(val) / max}%;background:${COL(k)}"></span></td></tr>`).join('')}</table>`;
+}
+function serieSVG(v) {
+  const W = 620, H = 250, L = 56, R = 16, T = 12, B = 28;
+  const pts = v.series.flatMap(s => s.puntos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys) * 1.08;
+  const sx = x => L + (W - L - R) * (x - x0) / Math.max(1, x1 - x0), sy = y => T + (H - T - B) * (1 - (y - y0) / (y1 - y0 || 1));
+  const mute = cssv('--mute'), line = cssv('--line');
+  const ticks = [0, .25, .5, .75, 1].map(t => y0 + t * (y1 - y0));
+  const paso = x1 - x0 > 12 ? 3 : x1 - x0 > 6 ? 2 : 1, anios = [];
+  for (let x = x0; x <= x1; x += paso) anios.push(x);
+  const tf = v.fmt === 'dec2' ? 'dec2' : v.fmt === 'dec1' ? 'dec1' : 'num';
+  const corte = v.corte && v.corte >= x0 && v.corte < x1 ? `<line x1="${sx(v.corte + .5)}" x2="${sx(v.corte + .5)}" y1="${T}" y2="${H - B}" stroke="${mute}" stroke-dasharray="4 4"/>
+    <text x="${sx(v.corte + .5) + 4}" y="${T + 10}" fill="${mute}" font-size="10.5">Ñuble región (sep. 2018)</text>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}">
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${line}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, tf)}</text>`).join('')}
+    ${anios.map(x => `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5">${x}</text>`).join('')}
+    ${corte}
+    ${v.series.map(s => `<polyline fill="none" stroke="${COL(s.clave)}" stroke-width="2.4" points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
+      ${s.puntos.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="${COL(s.clave)}"><title>${s.nombre} ${p[0]}: ${f(p[1], v.fmt)}</title></circle>`).join('')}`).join('')}
+  </svg><div class="help" style="margin-top:4px">${v.series.map(s => { const u = s.puntos[s.puntos.length - 1];
+    return `<span style="color:${COL(s.clave)}">●</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
+}
+const MAPAS = {};
+function montarVistas() {
+  PEND.forEach(({dom, v, corte}) => {
+    const el = document.getElementById(dom); if (!el) return;
+    MAPAS[dom] && MAPAS[dom].remove();
+    const m = L.map(el, {zoomControl: true, scrollWheelZoom: false}).setView([-37.0, -72.4], 7);
+    const dark = document.documentElement.dataset.theme === 'dark';
+    L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+      {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(m);
+    MAPAS[dom] = m; let capa, ley;
+    const pinta = c => {
+      const d = v.cortes[c], vals = Object.values(d).filter(x => x != null).sort((a, b) => a - b);
+      let cortes, rampa;
+      if (v.divergente) { const mx = Math.max(...vals.map(Math.abs)); cortes = [-mx / 2, -mx / 10, mx / 10, mx / 2];
+        rampa = ['#2c7bb6', '#abd9e9', '#f2f2f2', '#fdae61', '#d7191c']; }
+      else { cortes = [.2, .4, .6, .8].map(q => vals[Math.floor(q * (vals.length - 1))]);
+        rampa = ['#fff5eb', '#fdd0a2', '#fd8d3c', '#d94801', '#7f2704']; }
+      const col = x => x == null ? 'transparent' : rampa[cortes.filter(t => x >= t).length];
+      capa && m.removeLayer(capa); ley && m.removeControl(ley);
+      capa = L.geoJSON(GEO, {style: ft => ({color: cssv(ft.properties.region === '08' ? '--r08' : '--r16'), weight: .7,
+          fillColor: col(d[ft.properties.cut]), fillOpacity: .8}),
+        onEachFeature: (ft, l) => l.bindTooltip(`<b>${ft.properties.nombre}</b><br>${f(d[ft.properties.cut], v.fmt)} ${v.unidad || ''}`, {sticky: true})}).addTo(m);
+      ley = L.control({position: 'bottomright'});
+      ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
+        const lims = v.divergente ? [vals[0], ...cortes, vals[vals.length - 1]] : [vals[0], ...cortes, vals[vals.length - 1]];
+        div.innerHTML = rampa.map((r, i) => `<i style="background:${r}"></i>${f(lims[i], v.fmt)} – ${f(lims[i + 1], v.fmt)}`).join('<br>');
+        return div; };
+      ley.addTo(m);
+    };
+    pinta(corte);
+    const seg = document.querySelector(`[data-mapa="${dom}"]`);
+    if (seg) seg.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pinta(b.dataset.k); };
+  });
+  PEND = [];
 }
 
 /* ---------- Vínculos: mapa de flujos por relación ---------- */
@@ -143,11 +272,13 @@ function vinculos() {
         <div id="map" class="map"></div><div class="figfoot" id="mfoot"></div></div>
       <div class="card"><h3 id="ttit">Principales pares entre regiones</h3><p class="help" id="tdef"></p><div id="tabla"></div></div>
     </div>
+    <h3 style="margin:26px 0 10px">Más indicadores de vínculo</h3>${vistasModulo('vinculos', ['V5', 'V6'])}
     <h3 style="margin:26px 0 10px">Indicadores del módulo</h3>${fichas('vinculos')}`;
   const clic = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SEL[k] = b.dataset.k; if (k === 'rel') SEL.corte = null; SEL.foco = null; vinculos(); };
   clic('#sRel', 'rel'); clic('#sCorte', 'corte'); clic('#sSent', 'sentido');
   MAPA && MAPA.remove(); MAPA = L.map('map', {zoomControl: true, attributionControl: true}).setView([-37.0, -72.4], 8);
   base(); dibujaMapa();
+  montarVistas();
 }
 
 function base() {
@@ -197,9 +328,11 @@ function modulo(id) {
   const m = E.modulos.find(x => x.id === id);
   const n = k => m.indicadores.filter(i => i.estado === k).length;
   $('#modulo').innerHTML = cabeza(id) + `
-    <div class="card" style="margin-bottom:16px"><b>Módulo en construcción.</b>
-      <span class="help"> ${m.indicadores.length} indicadores: ${n('base')} medidos, ${n('hub')} disponibles en el hub, ${n('nueva')} que requieren fuente nueva${n('no') ? `, ${n('no')} sin dato` : ''}.</span></div>
-    ${fichas(id)}`;
+    <div class="card" style="margin-bottom:16px"><b>Borrador para revisión.</b>
+      <span class="help"> ${m.indicadores.length} indicadores: ${n('base')} medidos, ${n('pendiente')} en proceso, ${n('hub')} pedidos al hub, ${n('nueva')} que requieren fuente nueva${n('no') ? `, ${n('no')} descartados` : ''}.</span></div>
+    ${vistasModulo(id)}
+    <h3 style="margin:26px 0 10px">Todos los indicadores del módulo</h3>${fichas(id)}`;
+  montarVistas();
 }
 
 /* ---------- Método ---------- */
