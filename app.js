@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 8;
+const V = 9;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -229,7 +229,20 @@ function montarVistas() {
       {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(m);
     MAPAS[dom] = m; let capa, ley;
     const pinta = c => {
-      const d = v.cortes[c], vals = Object.values(d).filter(x => x != null).sort((a, b) => a - b);
+      const d = v.cortes[c];
+      if (v.categorias) {  // mapa categórico: el valor es la clave de una categoría
+        capa && m.removeLayer(capa); ley && m.removeControl(ley);
+        const cat = x => v.categorias[x] || {nombre: 'sin dato', color: 'transparent'};
+        capa = L.geoJSON(GEO, {style: ft => ({color: cssv(ft.properties.region === '08' ? '--r08' : '--r16'), weight: .7,
+            fillColor: cat(d[ft.properties.cut]).color, fillOpacity: .75}),
+          onEachFeature: (ft, l) => l.bindTooltip(`<b>${ft.properties.nombre}</b><br>${cat(d[ft.properties.cut]).nombre}`, {sticky: true})}).addTo(m);
+        ley = L.control({position: 'bottomright'});
+        ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
+          div.innerHTML = [...new Set(Object.values(d))].map(k => `<i style="background:${cat(k).color}"></i>${cat(k).nombre}`).join('<br>');
+          return div; };
+        ley.addTo(m); return;
+      }
+      const vals = Object.values(d).filter(x => x != null).sort((a, b) => a - b);
       let cortes, rampa;
       if (v.divergente) { const mx = Math.max(...vals.map(Math.abs)); cortes = [-mx / 2, -mx / 10, mx / 10, mx / 2];
         rampa = ['#2c7bb6', '#abd9e9', '#f2f2f2', '#fdae61', '#d7191c']; }
@@ -272,7 +285,7 @@ function vinculos() {
         <div id="map" class="map"></div><div class="figfoot" id="mfoot"></div></div>
       <div class="card"><h3 id="ttit">Principales pares entre regiones</h3><p class="help" id="tdef"></p><div id="tabla"></div></div>
     </div>
-    <h3 style="margin:26px 0 10px">Más indicadores de vínculo</h3>${vistasModulo('vinculos', ['V5', 'V6'])}
+    <h3 style="margin:26px 0 10px">Más indicadores de vínculo</h3>${vistasModulo('vinculos', ['V12', 'V13', 'V5', 'V6'])}
     <h3 style="margin:26px 0 10px">Indicadores del módulo</h3>${fichas('vinculos')}`;
   const clic = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SEL[k] = b.dataset.k; if (k === 'rel') SEL.corte = null; SEL.foco = null; vinculos(); };
   clic('#sRel', 'rel'); clic('#sCorte', 'corte'); clic('#sSent', 'sentido');
