@@ -126,3 +126,25 @@ footer{color:var(--mute);font-size:12px;text-align:center;padding:20px}
 :root[data-theme=dark] .logos-pie .claro{display:none}
 :root[data-theme=dark] .logos-pie .oscuro{display:block}
 footer{border-top:1px solid var(--line);margin-top:30px}
+/* ---- Relato (v11): capítulos con mensaje, pasos numerados y conclusiones ---- */
+.capnum{font:600 12px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
+.mensaje{font-family:var(--font-display);font-size:18px;line-height:1.5;max-width:900px;margin:0 0 26px;padding:14px 18px;border-left:4px solid var(--acc);background:var(--card);border-radius:0 var(--r) var(--r) 0;box-shadow:var(--shadow)}
+.paso{margin:0 0 34px}
+.phead{display:flex;align-items:center;gap:12px;margin:0 0 6px}
+.phead h3{margin:0;font-size:20px;font-family:var(--font-display);font-weight:600}
+.pnum{flex:none;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:600 14px var(--font-data)}
+.ptexto{max-width:900px;margin:0 0 12px 42px;color:var(--ink);font-size:15px;line-height:1.55}
+details.mas{margin-top:10px;border-top:1px solid var(--line);padding-top:12px}
+details.mas summary{cursor:pointer;font-weight:600;color:var(--mute)}
+.g3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.tesis{margin-bottom:8px}.tesis .lab{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.tesis p{margin:6px 0 0;font-size:15px;line-height:1.5}.tesis .resp{border-top:3px solid var(--acc)}
+.acto{display:flex;align-items:center;gap:10px;margin:30px 0 12px;font-family:var(--font-display);font-size:21px}
+.acto span{font:600 13px var(--font-data);color:var(--acc);border:1.5px solid var(--acc);border-radius:6px;padding:1px 7px}
+.concl{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.concl:hover{border-color:var(--acc)}
+.concl .cifra{font:600 26px var(--font-data);color:var(--acc)}
+.concl b{font-size:15.5px}.concl p{margin:0;font-size:13.5px;color:var(--mute);line-height:1.5;flex:1}
+.concl .ir{font-size:12.5px;color:var(--acc);font-weight:600}
+ul.pend{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
+.t tr.hl td{font-weight:600}

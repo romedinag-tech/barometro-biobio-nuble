@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 10;
+const V = 11;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -10,6 +10,8 @@ const ESTADO = {base: 'medido', pendiente: 'en proceso', hub: 'pedido al hub', n
 const VISTA = {kpi: 'cifra', mapa: 'mapa', flujos: 'flujos', serie: 'serie', matriz: 'matriz', ranking: 'ranking', tabla: 'tabla'};
 const cssv = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
 let E, VIN, GEO, IND, NOM = {}, CEN = {};
+/* {clave} → cifra calculada desde los datos (construye_indicadores.py → _cifras). Nunca cifras escritas a mano. */
+const T = s => s == null ? '' : String(s).replace(/\{([A-Za-z0-9_]+)\}/g, (m, k) => (IND._cifras && IND._cifras[k]) || m);
 
 async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) throw new Error(f); return r.json(); }
 
@@ -18,9 +20,9 @@ async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) 
   GEO.features.forEach(f => { NOM[f.properties.cut] = f.properties.nombre; CEN[f.properties.cut] = [f.properties.lat, f.properties.lon]; });
   $('#ver').textContent = `datos al ${VIN.generado}`;
   // Navegación desde la arquitectura
-  $('#navbtns').innerHTML = E.modulos.map(m => `<button class="vbtn" data-v="${m.id}">${m.nombre.replace(' y crecimiento urbano', '').replace(' (FNDR)', '')}</button>`).join('');
+  $('#navbtns').innerHTML = E.modulos.map(m => `<button class="vbtn" data-v="${m.id}">${m.nombre}</button>`).join('');
   $('#navbtns').onclick = e => { const b = e.target.closest('[data-v]'); if (b) nav(b.dataset.v); };
-  $('#pcards').innerHTML = E.modulos.map(m => `<div class="pcard" onclick="nav('${m.id}')"><b>${m.nombre}</b><small>${m.pregunta}</small></div>`).join('');
+  $('#pcards').innerHTML = E.modulos.filter(m => m.id !== 'metodo').map(m => `<div class="pcard" onclick="nav('${m.id}')"><b>${m.nombre}</b><small>${T(m.titulo)}</small></div>`).join('');
   portadaFacts();
   portadaFotos();
   $('#tema').onclick = () => { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? '' : 'dark';
@@ -52,16 +54,7 @@ function portadaFotos() {
 }
 
 function portadaFacts() {
-  const u = rel('universidad'), m = rel('migracion'), t = rel('trabajo');
-  const f = [
-    [pct(u.cortes['2026'].regiones['16'].pct), 'de los egresados de Ñuble admitidos en 2026 estudia en el Biobío'],
-    [pct(m.cortes['2024'].regiones['16'].pct), 'de quienes dejaron una comuna de Ñuble (2019–2024) se fue al Biobío'],
-    [pct(t.cortes['2024'].regiones['16'].pct), 'de los ocupados de Ñuble trabaja en el Biobío (Censo 2024)'],
-  ];
-  const cf = IND && IND.I14 && IND.I14[0] && IND.I14[0].tarjetas.find(x => x.clave === '16');
-  if (cf) f.push([(cf.val > 0 ? '+' : '') + cf.val.toLocaleString('es-CL', {maximumFractionDigits: 0}) + ' %',
-    'más FNDR por habitante recibe Ñuble que su contrafactual sin separación (2019–2025)']);
-  $('#facts').innerHTML = f.map(([b, s]) => `<div class="fact"><b>${b}</b><small>${s}</small></div>`).join('');
+  $('#facts').innerHTML = E.relato.portada.map(x => `<div class="fact"><b>${T(x.cifra)}</b><small>${T(x.texto)}</small></div>`).join('');
 }
 
 function nav(v) {
@@ -70,16 +63,18 @@ function nav(v) {
   history.replaceState(null, '', v === 'portada' ? location.pathname : '#' + v);
   if (v === 'portada') { $('#portada').classList.add('on'); return; }
   if (v === 'panorama') { $('#v-panorama').classList.add('on'); panorama(); }
-  else if (v === 'vinculos') { $('#v-vinculos').classList.add('on'); vinculos(); }
   else if (v === 'metodo') { $('#v-metodo').classList.add('on'); metodo(); }
-  else { $('#v-modulo').classList.add('on'); modulo(v); }
+  else if (E.modulos.some(m => m.id === v)) { $('#v-modulo').classList.add('on'); capitulo(v); }
+  else { nav('portada'); return; }
   window.scrollTo(0, 0);
 }
 
 function cabeza(id) {
-  const m = E.modulos.find(x => x.id === id);
-  return `<div class="vhead"><h2>${m.nombre}</h2><p class="pregunta">${m.pregunta}</p></div>`;
+  const m = E.modulos.find(x => x.id === id), num = (m.nombre.match(/^(\d+) · /) || [])[1];
+  return `<div class="vhead">${num ? `<div class="capnum">Capítulo ${num}</div>` : ''}<h2>${T(m.titulo || m.nombre)}</h2><p class="pregunta">${m.pregunta}</p></div>`;
 }
+const capRot = id => { const m = E.modulos.find(x => x.id === id), n = (m.nombre.match(/^(\d+) · (.*)$/) || []);
+  return n.length ? `Capítulo ${n[1]} · ${n[2]}` : m.nombre; };
 
 function fichas(id, filtro = () => true) {
   const m = E.modulos.find(x => x.id === id);
@@ -91,46 +86,58 @@ function fichas(id, filtro = () => true) {
     </div>`).join('')}</div>`;
 }
 
-/* ---------- Panorama: las cuatro relaciones en una vara común ---------- */
+/* ---------- Resumen: la tesis y las conclusiones, en el orden del relato ---------- */
 function panorama() {
-  if (!$('#v-panorama').classList.contains('on')) return;
+  const R = E.relato;
+  $('#panorama').innerHTML = cabeza('panorama') + `
+    <div class="grid g2 tesis">
+      <div class="card"><div class="lab">Hipótesis de partida</div><p>${T(R.hipotesis)}</p></div>
+      <div class="card resp"><div class="lab">Lo que dicen los datos</div><p>${T(R.respuesta)}</p></div>
+    </div>
+    ${R.actos.map((a, i) => `<h3 class="acto"><span>${['I', 'II', 'III', 'IV'][i]}</span>${a.titulo}</h3>
+      <div class="grid g3">${a.conclusiones.map(c => `<div class="concl" onclick="nav('${c.ir}')">
+        <div class="cifra">${T(c.cifra)}</div><b>${T(c.titular)}</b><p>${T(c.texto)}</p>
+        <span class="ir">${capRot(c.ir)} →</span></div>`).join('')}</div>`).join('')}
+    <h3 class="acto"><span>?</span>Lo que todavía no sabemos</h3>
+    <div class="card"><ul class="pend">${R.pendientes.map(p => `<li>${T(p)}</li>`).join('')}</ul>
+      <div class="figfoot">Cada cifra de esta página se calcula desde los datos publicados; el método y las fuentes de cada indicador están en Método.</div></div>`;
+}
+
+/* P1: las cuatro relaciones, Ñuble → Biobío */
+function p1HTML() {
+  return `<div class="grid g4">${['trabajo', 'escolar', 'universidad', 'migracion'].map(id => {
+    const r = rel(id), c = ultimo(r), g = r.cortes[c].regiones;
+    return `<div class="kpi r16"><div class="lab">${r.nombre} · ${c} · Ñuble → Biobío</div><div class="val">${pct(g['16'].pct)}</div>
+      <div class="sub">${fmt(g['16'].hacia_otra)} personas · al revés ${pct(g['08'].pct)}</div></div>`; }).join('')}</div>`;
+}
+/* P1BAR: las relaciones en una vara común */
+function p1barHTML() {
   const filas = VIN.relaciones.flatMap(r => Object.keys(r.cortes).sort().map(c => ({r, c, g: r.cortes[c].regiones})));
   const max = Math.max(...filas.map(f => Math.max(f.g['16'].pct, f.g['08'].pct)));
   const W = 640, row = 34, lab = 190, H = filas.length * row + 30, sx = v => lab + (W - lab - 70) * v / max;
   const c08 = cssv('--r08'), c16 = cssv('--r16'), ink = cssv('--ink'), mute = cssv('--mute');
-  const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vínculo entre regiones por relación">
+  return `<div class="card"><h3>Cuánto de cada región se vincula con la otra</h3>
+    <p class="help"><span style="color:var(--r16)">■</span> Ñuble hacia el Biobío · <span style="color:var(--r08)">■</span> Biobío hacia Ñuble.
+    Cada relación tiene su universo (ver Método): no se suman entre sí.</p>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vínculo entre regiones por relación">
     ${filas.map((f, i) => { const y = 20 + i * row; return `
       <text x="0" y="${y + 13}" fill="${ink}" font-size="13">${f.r.nombre} <tspan fill="${mute}">${f.c}</tspan></text>
       <rect x="${lab}" y="${y}" width="${sx(f.g['16'].pct) - lab}" height="11" rx="3" fill="${c16}"/>
       <text x="${sx(f.g['16'].pct) + 5}" y="${y + 10}" fill="${ink}" font-size="11.5" font-family="IBM Plex Mono">${pct(f.g['16'].pct)}</text>
       <rect x="${lab}" y="${y + 13}" width="${Math.max(1, sx(f.g['08'].pct) - lab)}" height="11" rx="3" fill="${c08}"/>
       <text x="${sx(f.g['08'].pct) + 5}" y="${y + 23}" fill="${ink}" font-size="11.5" font-family="IBM Plex Mono">${pct(f.g['08'].pct)}</text>`; }).join('')}
-  </svg>`;
-  $('#panorama').innerHTML = cabeza('panorama') + `
-    <div class="grid g4" style="margin-bottom:14px">${['trabajo', 'escolar', 'universidad', 'migracion'].map(id => {
-      const r = rel(id), c = ultimo(r), g = r.cortes[c].regiones;
-      return `<div class="kpi r16"><div class="lab">${r.nombre} · ${c} · Ñuble → Biobío</div><div class="val">${pct(g['16'].pct)}</div>
-        <div class="sub">${fmt(g['16'].hacia_otra)} personas · al revés ${pct(g['08'].pct)}</div></div>`; }).join('')}</div>
-    <div class="grid g2">
-      <div class="card"><h3>Cuánto de cada región se vincula con la otra</h3>
-        <p class="help"><span style="color:var(--r16)">■</span> Ñuble hacia el Biobío · <span style="color:var(--r08)">■</span> Biobío hacia Ñuble.
-        Cada relación tiene su universo (ver Método): no se suman entre sí.</p>${svg}
-        <div class="figfoot">Trabajo: Censo 2024. Escuela: Mineduc 2017 y 2025. Universidad: admisión 2026. Migración: Censos 2017 (2012→2017) y 2024 (2019→2024).</div></div>
-      <div class="card"><h3>Lectura preliminar</h3>
-        <p class="help">Para discutir con el equipo; no es todavía conclusión del estudio.</p>
-        <ul style="margin:0;padding-left:18px;font-size:14px">
-          <li>La vida diaria (trabajo y escuela) casi no cruza el límite: 1–2 % en ambos sentidos.</li>
-          <li>La universidad sí: Ñuble depende de Concepción y la relación es asimétrica.</li>
-          <li>La migración hacia el Biobío se mantiene en ~18 % de quienes dejan una comuna de Ñuble, pero el saldo neto
-              se invirtió a favor de Ñuble entre 2012–2017 y 2019–2024.</li>
-          <li>Lo que cae después de 2018 es la escuela de Ñuble en el Biobío (de 1,5 % a 1,1 %).</li>
-        </ul></div>
-    </div>
-    <h3 style="margin:26px 0 10px">Antes y después de 2018</h3>
-    <div class="grid g2">${antesDespues()}<div class="card"><h3>Inversión regional por habitante (P3)</h3>
-      <p class="help">FNDR ejecutado, pesos de 2025.</p>${IND.P3 ? kpiHTML(IND.P3[0]) : ''}
-      <div class="figfoot">${IND.P3 ? IND.P3[0].fuente + '. ' + IND.P3[0].nota : ''}</div></div></div>
-    <h3 style="margin:26px 0 10px">Indicadores del módulo</h3>${fichas('panorama')}`;
+    </svg><div class="figfoot">Trabajo: Censo 2024. Escuela: Mineduc 2017 y 2025. Universidad: admisión 2026. Migración: Censos 2017 (2012→2017) y 2024 (2019→2024).</div></div>`;
+}
+/* REL:<relación>: tarjetas de una relación en su último corte */
+function relHTML(id) {
+  const r = rel(id), c = ultimo(r), d = r.cortes[c].regiones;
+  return `<div class="card"><h3>${r.nombre} · ${c}</h3><p class="help">${r.definicion}</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${['16', '08'].map(x => `<div class="kpi r${x}">
+      <div class="lab">${REG[x]} → ${REG[x === '16' ? '08' : '16']}</div><div class="val">${pct(d[x].pct)}</div>
+      <div class="sub">${fmt(d[x].hacia_otra)} de ${fmt(d[x].universo)}</div></div>`).join('')}
+      <div class="kpi"><div class="lab">Asimetría</div><div class="val">${(d['16'].pct / d['08'].pct).toLocaleString('es-CL', {maximumFractionDigits: 1})}×</div>
+      <div class="sub">cuántas veces más depende Ñuble</div></div></div>
+    <div class="figfoot">Fuente: ${r.fuente}.</div></div>`;
 }
 
 /* P2: las relaciones medidas igual antes y después (escuela y migración), dumbbell por sentido */
@@ -149,7 +156,7 @@ function antesDespues() {
       <circle cx="${sx(f.d)}" cy="${y}" r="5.5" fill="${col}"><title>${f.cd}: ${pct(f.d)}</title></circle>
       <text x="${Math.max(sx(f.a), sx(f.d)) + 9}" y="${y + 4}" fill="${mute}" font-size="11" font-family="IBM Plex Mono">${pct(f.a)} → ${pct(f.d)}</text>`; }).join('')}
   </svg>`;
-  return `<div class="card"><h3>Vínculo con la otra región, antes y después (P2)</h3>
+  return `<div class="card"><h3>Vínculo con la otra región, antes y después</h3>
     <p class="help">○ antes (escuela 2017; migración 2012–2017) · ● después (escuela 2025; migración 2019–2024).</p>${svg}
     <div class="figfoot">Mineduc; INE, censos 2017 y 2024. Mismas definiciones que Vínculos.</div></div>`;
 }
@@ -188,7 +195,7 @@ function vistaHTML(id, v, k) {
     PEND.push({dom, v, corte: cs[cs.length - 1]}); }
   return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${tit}</h3><span class="mono" style="color:var(--mute);font-size:11px">${id}</span></div>
     <p class="help">${v.unidad ? 'Unidad: ' + v.unidad : ''}</p>${cuerpo}
-    <div class="figfoot">${v.fuente || ''}${v.nota ? '. ' + v.nota : ''}</div></div>`;
+    <div class="figfoot">${v.fuente || ''}${v.nota ? '. ' + T(v.nota) : ''}</div></div>`;
 }
 function kpiHTML(v) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
@@ -197,7 +204,7 @@ function kpiHTML(v) {
 }
 function rankingHTML(v) {
   const max = Math.max(...v.items.map(x => Math.abs(x[1])));
-  return `<table class="t">${v.items.map(([n, val, k]) => `<tr><td>${n}</td><td class="n">${f(val, v.fmt)}</td>
+  return `<table class="t">${v.items.map(([n, val, k]) => `<tr class="${k === 'BB' ? 'hl' : ''}"><td>${n}</td><td class="n">${f(val, v.fmt)}</td>
     <td style="width:38%"><span class="bar" style="width:${100 * Math.abs(val) / max}%;background:${COL(k)}"></span></td></tr>`).join('')}</table>`;
 }
 function serieSVG(v) {
@@ -271,12 +278,14 @@ function montarVistas() {
   PEND = [];
 }
 
-/* ---------- Vínculos: mapa de flujos por relación ---------- */
-let MAPA, CAPA, LINEAS, BASE, SEL = {rel: 'universidad', corte: null, sentido: '16', foco: null};
+/* ---------- Explorador de flujos (paso FLUJOS): se redibuja sólo a sí mismo ---------- */
+let MAPA, CAPA, LINEAS, BASE, SEL = {rel: 'trabajo', corte: null, sentido: '16', foco: null};
 
-function vinculos() {
+function flujosHTML() { return '<div id="flujos"></div>'; }
+function flujos() {
+  const el = $('#flujos'); if (!el) return;
   const r = rel(SEL.rel); SEL.corte = SEL.corte && r.cortes[SEL.corte] ? SEL.corte : ultimo(r);
-  $('#vinculos').innerHTML = cabeza('vinculos') + `
+  el.innerHTML = `
     <div class="ctrls">
       <div class="seg" id="sRel">${VIN.relaciones.map(x => `<button data-k="${x.id}" class="${x.id === SEL.rel ? 'on' : ''}">${x.nombre}</button>`).join('')}</div>
       <div class="seg" id="sCorte">${Object.keys(r.cortes).sort().map(c => `<button data-k="${c}" class="${c === SEL.corte ? 'on' : ''}">${c}</button>`).join('')}</div>
@@ -287,14 +296,11 @@ function vinculos() {
       <div class="card"><h3 id="mtit"></h3><p class="help">Color: % del universo de cada comuna que se vincula con la otra región. Líneas: pares con 5 o más personas. Clic en una comuna para ver sus destinos.</p>
         <div id="map" class="map"></div><div class="figfoot" id="mfoot"></div></div>
       <div class="card"><h3 id="ttit">Principales pares entre regiones</h3><p class="help" id="tdef"></p><div id="tabla"></div></div>
-    </div>
-    <h3 style="margin:26px 0 10px">Más indicadores de vínculo</h3>${vistasModulo('vinculos', ['V12', 'V13', 'V5', 'V6'])}
-    <h3 style="margin:26px 0 10px">Indicadores del módulo</h3>${fichas('vinculos')}`;
-  const clic = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SEL[k] = b.dataset.k; if (k === 'rel') SEL.corte = null; SEL.foco = null; vinculos(); };
+    </div>`;
+  const clic = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SEL[k] = b.dataset.k; if (k === 'rel') SEL.corte = null; SEL.foco = null; flujos(); };
   clic('#sRel', 'rel'); clic('#sCorte', 'corte'); clic('#sSent', 'sentido');
   MAPA && MAPA.remove(); MAPA = L.map('map', {zoomControl: true, attributionControl: true}).setView([-37.0, -72.4], 8);
   base(); dibujaMapa();
-  montarVistas();
 }
 
 function base() {
@@ -339,16 +345,33 @@ function dibujaMapa() {
     <td style="width:30%"><span class="bar" style="width:${100 * p[2] / m2}%;background:var(--r${s})"></span></td></tr>`).join('')}</table>`;
 }
 
-/* ---------- Módulos en construcción: se muestra su arquitectura ---------- */
-function modulo(id) {
-  const m = E.modulos.find(x => x.id === id);
-  const n = k => m.indicadores.filter(i => i.estado === k).length;
-  $('#modulo').innerHTML = cabeza(id) + `
-    <div class="card" style="margin-bottom:16px"><b>Borrador para revisión.</b>
-      <span class="help"> ${m.indicadores.length} indicadores: ${n('base')} medidos, ${n('pendiente')} en proceso, ${n('hub')} pedidos al hub, ${n('nueva')} que requieren fuente nueva${n('no') ? `, ${n('no')} descartados` : ''}.</span></div>
-    ${vistasModulo(id)}
-    <h3 style="margin:26px 0 10px">Todos los indicadores del módulo</h3>${fichas(id)}`;
+/* ---------- Capítulo: mensaje, pasos del relato en orden y, al final, el resto de los datos ---------- */
+const ESPECIAL = {P1: p1HTML, P1BAR: p1barHTML, P2: () => antesDespues(), FLUJOS: flujosHTML};
+function vistaRelato(tok) {
+  if (ESPECIAL[tok]) return {html: ESPECIAL[tok](), ancho: tok === 'P1' || tok === 'FLUJOS'};
+  if (tok.startsWith('REL:')) return {html: relHTML(tok.slice(4))};
+  const [id, k] = tok.split('.');
+  const v = IND[id] && IND[id][+k];
+  if (!v) return {html: `<div class="card">Vista ${tok} sin datos</div>`};
+  return {html: vistaHTML(id, v, +k)};
+}
+function capitulo(id) {
+  const m = E.modulos.find(x => x.id === id), pasos = m.pasos || [];
+  const usadas = new Set(pasos.flatMap(p => p.vistas));
+  const resto = m.indicadores.filter(i => IND[i.id] && i.id !== 'P3')
+    .flatMap(i => IND[i.id].map((v, k) => ({id: i.id, v, k}))).filter(x => !usadas.has(`${x.id}.${x.k}`));
+  $('#modulo').innerHTML = cabeza(id) + (m.mensaje ? `<div class="mensaje">${T(m.mensaje)}</div>` : '') +
+    pasos.map((p, i) => { const vs = p.vistas.map(vistaRelato), an = vs.filter(x => x.ancho), ot = vs.filter(x => !x.ancho);
+      return `<section class="paso"><div class="phead"><span class="pnum">${i + 1}</span><h3>${T(p.idea)}</h3></div>
+        ${p.texto ? `<p class="ptexto">${T(p.texto)}</p>` : ''}
+        ${an.map(x => x.html).join('')}
+        ${ot.length ? `<div class="grid ${ot.length > 1 ? 'g2' : ''}" style="margin-top:12px">${ot.map(x => x.html).join('')}</div>` : ''}</section>`; }).join('') +
+    (resto.length ? `<details class="mas"><summary>Más datos del capítulo (${resto.length} ${resto.length === 1 ? 'vista' : 'vistas'})</summary>
+      <div class="grid g2" style="margin-top:12px">${resto.map(x => vistaHTML(x.id, x.v, x.k)).join('')}</div></details>` : '');
+  flujos();
   montarVistas();
+  const det = document.querySelector('#modulo details.mas');
+  if (det) det.addEventListener('toggle', () => { if (det.open) Object.values(MAPAS).forEach(mp => mp.invalidateSize()); });
 }
 
 /* ---------- Método ---------- */
