@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 9;
+const V = 10;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -58,6 +58,9 @@ function portadaFacts() {
     [pct(m.cortes['2024'].regiones['16'].pct), 'de quienes dejaron una comuna de Ñuble (2019–2024) se fue al Biobío'],
     [pct(t.cortes['2024'].regiones['16'].pct), 'de los ocupados de Ñuble trabaja en el Biobío (Censo 2024)'],
   ];
+  const cf = IND && IND.I14 && IND.I14[0] && IND.I14[0].tarjetas.find(x => x.clave === '16');
+  if (cf) f.push([(cf.val > 0 ? '+' : '') + cf.val.toLocaleString('es-CL', {maximumFractionDigits: 0}) + ' %',
+    'más FNDR por habitante recibe Ñuble que su contrafactual sin separación (2019–2025)']);
   $('#facts').innerHTML = f.map(([b, s]) => `<div class="fact"><b>${b}</b><small>${s}</small></div>`).join('');
 }
 
