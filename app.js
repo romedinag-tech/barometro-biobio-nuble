@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 11;
+const V = 12;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -345,10 +345,123 @@ function dibujaMapa() {
     <td style="width:30%"><span class="bar" style="width:${100 * p[2] / m2}%;background:var(--r${s})"></span></td></tr>`).join('')}</table>`;
 }
 
+/* ---------- CORECOM: lo aprobado por los CORE, comuna por comuna y año a año (data: IND._core_anual) ---------- */
+let CC = {anio: 2019, met: 'hab', foco: '16101', play: null}, CCMAP = null, CCCAPA = null;
+function coreComHTML() { return '<div id="corecom"></div>'; }
+const ccD = () => IND._core_anual;
+const ccPob = (cut, a) => { const p = ccD().pob[cut]; return p ? (a <= 2018 ? p[0] : p[1]) : null; };
+const ccMonto = (cut, a) => (ccD().com[cut] || {})[a] || 0;                       // millones de $ 2025
+const ccVal = (cut, a) => CC.met === 'hab' ? ccMonto(cut, a) * 1e6 / ccPob(cut, a) : ccMonto(cut, a);
+const ccFmt = v => CC.met === 'hab' ? Math.round(v).toLocaleString('es-CL') + ' $/hab' : v.toLocaleString('es-CL', {maximumFractionDigits: 0}) + ' millones $';
+const ccNom = cut => (GEO.features.find(f => f.properties.cut === cut) || {properties: {nombre: cut}}).properties.nombre;
+const ccReg = cut => cut.slice(0, 2);
+function ccCortes() {   // cortes fijos para todos los años comparables (2014–2022), por quintiles de los valores positivos
+  const d = ccD(), vals = [];
+  for (const cut in d.pob) for (const a of d.anios) if (a < d.parcial_desde) { const v = ccVal(cut, a); if (v > 0) vals.push(v); }
+  vals.sort((x, y) => x - y);
+  return [.2, .4, .6, .8].map(q => vals[Math.floor(q * (vals.length - 1))]);
+}
+const CCRAMPA = ['#fff5eb', '#fdd0a2', '#fd8d3c', '#d94801', '#7f2704'];
+function ccTerr(reg, a, todo) {   // suma comunal de las comunas de una región; todo=true: lo aprobado por su CORE en todos los ámbitos
+  const d = ccD();
+  if (todo) { const g = reg === '16' && a <= 2018 ? null : d.gore[reg] && d.gore[reg][a]; if (!g) return null;
+    const pob = Object.keys(d.pob).filter(c => reg === '08' && a <= 2018 ? true : ccReg(c) === reg).reduce((s, c) => s + ccPob(c, a), 0);
+    return CC.met === 'hab' ? g[0] * 1e6 / pob : g[0]; }
+  const cs = Object.keys(d.pob).filter(c => ccReg(c) === reg);
+  const m = cs.reduce((s, c) => s + ccMonto(c, a), 0), pob = cs.reduce((s, c) => s + ccPob(c, a), 0);
+  return CC.met === 'hab' ? m * 1e6 / pob : m;
+}
+function ccGrafico(series, alto = 210) {   // series: [{nombre, color, puntos:[[a,v]], tipo:'barra'|'linea', guion}]
+  const d = ccD(), W = 560, H = alto, L = 62, R = 10, T = 14, B = 24, a0 = d.anios[0], a1 = d.anios[d.anios.length - 1];
+  const ys = series.flatMap(s => s.puntos.map(p => p[1])).filter(v => v != null), ym = Math.max(1, ...ys);
+  const e10 = 10 ** Math.floor(Math.log10(ym / 4)), paso = [1, 2, 2.5, 5, 10].map(k => k * e10).find(s => s * 4 >= ym), y1 = paso * 4;
+  const sx = a => L + (W - L - R) * (a - a0 + .5) / (a1 - a0 + 1), sy = v => T + (H - T - B) * (1 - v / y1), bw = (W - L - R) / (a1 - a0 + 1) * .7;
+  const mute = cssv('--mute'), line = cssv('--line');
+  const ticks = [0, 1, 2, 3, 4].map(k => k * paso);
+  const nb = series.filter(s => s.tipo === 'barra').length || 1; let ib = 0;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+    <rect x="${sx(d.parcial_desde) - (W - L - R) / (a1 - a0 + 1) / 2}" y="${T}" width="${W - R - sx(d.parcial_desde) + (W - L - R) / (a1 - a0 + 1) / 2}" height="${H - T - B}" fill="${mute}" opacity=".09"/>
+    <text x="${W - R - 4}" y="${T + 10}" text-anchor="end" fill="${mute}" font-size="10">cobertura baja</text>
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${line}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10" font-family="IBM Plex Mono">${Math.round(t).toLocaleString('es-CL')}</text>`).join('')}
+    ${d.anios.filter(a => (a - a0) % 2 === 0).map(a => `<text x="${sx(a)}" y="${H - 7}" text-anchor="middle" fill="${mute}" font-size="10">${a}</text>`).join('')}
+    <line x1="${sx(2018) + (W - L - R) / (a1 - a0 + 1) / 2}" x2="${sx(2018) + (W - L - R) / (a1 - a0 + 1) / 2}" y1="${T}" y2="${H - B}" stroke="${mute}" stroke-dasharray="4 4"/>
+    <rect x="${sx(CC.anio) - bw / 2 - 3}" y="${T}" width="${bw + 6}" height="${H - T - B}" fill="none" stroke="${cssv('--acc')}" stroke-width="1.5" rx="3"/>
+    ${series.map(s => { if (s.tipo === 'barra') { const w = bw / nb, off = -bw / 2 + w * ib++;
+        return s.puntos.map(([a, v]) => v == null ? '' : `<rect x="${sx(a) + off}" y="${sy(v)}" width="${w - 1}" height="${Math.max(0, sy(0) - sy(v))}" fill="${s.color}" opacity="${a >= d.parcial_desde ? .35 : .9}"><title>${s.nombre} ${a}: ${ccFmt(v)}</title></rect>`).join(''); }
+      const pts = s.puntos.filter(p => p[1] != null);
+      return `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" ${s.guion ? 'stroke-dasharray="5 4"' : ''} points="${pts.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
+        ${pts.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="2.6" fill="${s.color}"><title>${s.nombre} ${p[0]}: ${ccFmt(p[1])}</title></circle>`).join('')}`; }).join('')}
+  </svg><div class="help">${series.map(s => `<span style="color:${s.color}">${s.tipo === 'barra' ? '■' : s.guion ? '╌' : '●'}</span> ${s.nombre}`).join(' · ')}</div>`;
+}
+function coreCom() {
+  const el = $('#corecom'); if (!el || !IND._core_anual) return;
+  const d = ccD();
+  el.innerHTML = `<div class="card">
+    <div class="ctrls" style="align-items:center;flex-wrap:wrap;gap:10px">
+      <div class="seg" id="ccMet"><button data-k="hab" class="${CC.met === 'hab' ? 'on' : ''}">Por habitante</button><button data-k="monto" class="${CC.met === 'monto' ? 'on' : ''}">Monto total</button></div>
+      <button id="ccPlay" class="seg-btn" style="padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer">${CC.play ? '❚❚ Pausa' : '▶ Recorrer'}</button>
+      <input id="ccAnio" type="range" min="${d.anios[0]}" max="${d.anios[d.anios.length - 1]}" step="1" value="${CC.anio}" style="flex:1;min-width:200px;accent-color:var(--acc)">
+      <span class="mono" style="font-size:26px;font-weight:600;min-width:64px">${CC.anio}</span>
+    </div>
+    <div id="ccAviso" class="help" style="margin:4px 0 10px"></div>
+    <div class="grid g2">
+      <div><div id="ccMap" class="map" style="height:540px"></div></div>
+      <div><h3 id="ccTit1" style="margin:0 0 4px"></h3><div id="ccG1"></div>
+        <h3 style="margin:16px 0 4px">Cada región completa</h3><div id="ccG2"></div></div>
+    </div>
+    <div class="figfoot">Actas y certificados de los CORE Biobío y Ñuble (OCR); IPC INE; censos 2017 y 2024. Pesos de 2025. Por comuna, sólo acuerdos de ámbito comunal (todos traen comuna); lo regional, provincial y multicomunal no se reparte. 2014–2018: el CORE Biobío decidía también para las comunas de Ñuble. Por habitante: censo 2017 hasta 2018 y 2024 desde 2019. Desde 2023 la extracción de las actas está incompleta: se completará con las solicitudes de transparencia de diciembre de 2026. Un proyecto grande cambia el color de una comuna chica.</div></div>`;
+  $('#ccMet').onclick = e => { const b = e.target.closest('button'); if (!b) return; CC.met = b.dataset.k; coreCom(); };
+  $('#ccAnio').oninput = e => { CC.anio = +e.target.value; ccPinta(); };
+  $('#ccPlay').onclick = () => { if (CC.play) { clearInterval(CC.play); CC.play = null; coreCom(); return; }
+    if (CC.anio >= d.anios[d.anios.length - 1]) CC.anio = d.anios[0];
+    CC.play = setInterval(() => { if (!document.getElementById('ccAnio')) { clearInterval(CC.play); CC.play = null; return; }
+      CC.anio++; if (CC.anio > d.anios[d.anios.length - 1]) { clearInterval(CC.play); CC.play = null; CC.anio = d.anios[d.anios.length - 1]; coreCom(); return; }
+      $('#ccAnio').value = CC.anio; ccPinta(); }, 1100);
+    $('#ccPlay').textContent = '❚❚ Pausa'; };
+  CCMAP && CCMAP.remove(); CCCAPA = null;
+  CCMAP = L.map('ccMap', {zoomControl: true, scrollWheelZoom: false}).setView([-37.0, -72.4], 7);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+    {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(CCMAP);
+  const ct = ccCortes(), ley = L.control({position: 'bottomright'});
+  ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
+    div.innerHTML = `<b>${CC.met === 'hab' ? '$ de 2025 por hab.' : 'millones de $ de 2025'}</b><br><i style="background:#e8e4dc"></i>sin proyecto comunal<br>` +
+      CCRAMPA.map((r, i) => `<i style="background:${r}"></i>${i === 0 ? 'hasta ' + Math.round(ct[0]).toLocaleString('es-CL') : i === 4 ? 'más de ' + Math.round(ct[3]).toLocaleString('es-CL') : Math.round(ct[i - 1]).toLocaleString('es-CL') + ' – ' + Math.round(ct[i]).toLocaleString('es-CL')}`).join('<br>');
+    return div; };
+  ley.addTo(CCMAP); CC.ct = ct;
+  ccPinta();
+}
+function ccPinta() {
+  const d = ccD(), a = CC.anio, ct = CC.ct;
+  const col = v => v > 0 ? CCRAMPA[ct.filter(t => v >= t).length] : '#e8e4dc';
+  document.querySelector('#corecom .mono').textContent = a;
+  const cob = g => { const x = d.gore[g] && d.gore[g][a]; return x && x[0] ? Math.round(100 * x[1] / x[0]) : null; };
+  const avisoCob = ['08', '16'].filter(g => !(g === '16' && a <= 2018)).map(g => `CORE ${g === '08' ? 'Biobío' : 'Ñuble'}: ${cob(g) ?? '—'} % de lo aprobado es comunal`).join(' · ');
+  $('#ccAviso').innerHTML = (a >= d.parcial_desde ? '<b style="color:var(--acc)">⚠ Cobertura baja: la extracción de las actas desde 2023 está incompleta; los colores claros no significan que la comuna no recibió.</b> ' : '')
+    + (a <= 2018 ? 'Antes de la separación: el CORE Biobío decide para ambas regiones. ' : '') + avisoCob + '. Clic en una comuna para ver su serie.';
+  CCCAPA && CCMAP.removeLayer(CCCAPA);
+  CCCAPA = L.geoJSON(GEO, {style: ft => { const c = ft.properties.cut, foc = c === CC.foco;
+      return {color: foc ? cssv('--ink') : cssv(ccReg(c) === '08' ? '--r08' : '--r16'), weight: foc ? 2.6 : .7,
+        fillColor: col(ccVal(c, a)), fillOpacity: a >= d.parcial_desde ? .45 : .85}; },
+    onEachFeature: (ft, l) => { const c = ft.properties.cut;
+      l.bindTooltip(`<b>${ft.properties.nombre}</b> · ${a}<br>${ccFmt(ccVal(c, a))}${CC.met === 'hab' ? '<br>' + ccMonto(c, a).toLocaleString('es-CL', {maximumFractionDigits: 0}) + ' millones $ de 2025' : ''}`, {sticky: true});
+      l.on('click', () => { CC.foco = c; ccPinta(); }); }}).addTo(CCMAP);
+  const c = CC.foco, rg = ccReg(c), u = CC.met === 'hab' ? '$ de 2025 por habitante' : 'millones de $ de 2025';
+  $('#ccTit1').textContent = `${ccNom(c)} (${rg === '08' ? 'Biobío' : 'Ñuble'})`;
+  const sc = [{nombre: `${ccNom(c)}, aprobado comunal`, color: cssv(rg === '08' ? '--r08' : '--r16'), tipo: 'barra', puntos: d.anios.map(x => [x, ccVal(c, x)])}];
+  if (CC.met === 'hab') sc.push({nombre: `Promedio de las comunas de ${rg === '08' ? 'Biobío' : 'Ñuble'}`, color: cssv('--mute'), tipo: 'linea', puntos: d.anios.map(x => [x, ccTerr(rg, x)])});
+  $('#ccG1').innerHTML = `<p class="help" style="margin:0">${u}</p>` + ccGrafico(sc);
+  $('#ccG2').innerHTML = `<p class="help" style="margin:0">${u}. Línea llena: lo comunal de sus comunas; segmentada: todo lo aprobado por su CORE (antes de 2019, el del Biobío para ambas).</p>` + ccGrafico([
+    {nombre: 'Biobío, comunal', color: cssv('--r08'), tipo: 'linea', puntos: d.anios.map(x => [x, ccTerr('08', x)])},
+    {nombre: 'Ñuble, comunal', color: cssv('--r16'), tipo: 'linea', puntos: d.anios.map(x => [x, ccTerr('16', x)])},
+    {nombre: 'CORE Biobío, todo', color: cssv('--r08'), tipo: 'linea', guion: true, puntos: d.anios.map(x => [x, ccTerr('08', x, true)])},
+    {nombre: 'CORE Ñuble, todo', color: cssv('--r16'), tipo: 'linea', guion: true, puntos: d.anios.map(x => [x, ccTerr('16', x, true)])}], 230);
+}
+
 /* ---------- Capítulo: mensaje, pasos del relato en orden y, al final, el resto de los datos ---------- */
-const ESPECIAL = {P1: p1HTML, P1BAR: p1barHTML, P2: () => antesDespues(), FLUJOS: flujosHTML};
+const ESPECIAL = {P1: p1HTML, P1BAR: p1barHTML, P2: () => antesDespues(), FLUJOS: flujosHTML, CORECOM: coreComHTML};
 function vistaRelato(tok) {
-  if (ESPECIAL[tok]) return {html: ESPECIAL[tok](), ancho: tok === 'P1' || tok === 'FLUJOS'};
+  if (ESPECIAL[tok]) return {html: ESPECIAL[tok](), ancho: tok === 'P1' || tok === 'FLUJOS' || tok === 'CORECOM'};
   if (tok.startsWith('REL:')) return {html: relHTML(tok.slice(4))};
   const [id, k] = tok.split('.');
   const v = IND[id] && IND[id][+k];
@@ -369,6 +482,7 @@ function capitulo(id) {
     (resto.length ? `<details class="mas"><summary>Más datos del capítulo (${resto.length} ${resto.length === 1 ? 'vista' : 'vistas'})</summary>
       <div class="grid g2" style="margin-top:12px">${resto.map(x => vistaHTML(x.id, x.v, x.k)).join('')}</div></details>` : '');
   flujos();
+  coreCom();
   montarVistas();
   const det = document.querySelector('#modulo details.mas');
   if (det) det.addEventListener('toggle', () => { if (det.open) Object.values(MAPAS).forEach(mp => mp.invalidateSize()); });
