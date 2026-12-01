@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 12;
+const V = 13;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -205,7 +205,9 @@ function kpiHTML(v) {
 function rankingHTML(v) {
   const max = Math.max(...v.items.map(x => Math.abs(x[1])));
   return `<table class="t">${v.items.map(([n, val, k]) => `<tr class="${k === 'BB' ? 'hl' : ''}"><td>${n}</td><td class="n">${f(val, v.fmt)}</td>
-    <td style="width:38%"><span class="bar" style="width:${100 * Math.abs(val) / max}%;background:${COL(k)}"></span></td></tr>`).join('')}</table>`;
+    <td style="width:38%"><span class="bar" style="width:${100 * Math.abs(val) / max}%;${val < 0
+      ? `background:repeating-linear-gradient(135deg,${cssv('--mute')} 0 3px,transparent 3px 6px);border:1px solid ${cssv('--mute')}" title="valor negativo`
+      : `background:${COL(k)}`}"></span></td></tr>`).join('')}</table>${v.items.some(x => x[1] < 0) ? '<p class="help" style="margin-top:4px">Barras rayadas en gris: valores negativos.</p>' : ''}`;
 }
 function serieSVG(v) {
   const W = 620, H = 250, L = 56, R = 16, T = 12, B = 28;
