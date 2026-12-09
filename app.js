@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 19;
+const V = 23;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -22,7 +22,7 @@ async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) 
   // Navegación desde la arquitectura
   $('#navbtns').innerHTML = E.modulos.map(m => `<button class="vbtn" data-v="${m.id}">${m.nombre}</button>`).join('');
   $('#navbtns').onclick = e => { const b = e.target.closest('[data-v]'); if (b) nav(b.dataset.v); };
-  $('#pcards').innerHTML = E.modulos.filter(m => m.id !== 'metodo').map(m => `<div class="pcard" onclick="nav('${m.id}')"><b>${m.nombre}</b><small>${T(m.titulo)}</small></div>`).join('');
+  $('#pcards').innerHTML = E.modulos.filter(m => m.id !== 'metodo').map(m => `<a class="pcard" href="#${m.id}" role="link"><span class="pico" aria-hidden="true">${ICO_CAP[m.id] || ''}</span><b>${m.nombre}</b><small>${T(m.titulo)}</small><span class="ver">Ver capítulo →</span></a>`).join('');
   portadaFacts();
   portadaFotos();
   $('#tema').onclick = () => { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? '' : 'dark';
@@ -193,6 +193,7 @@ const ICONOS = [
   [/export/i, '🚢'], [/consumo/i, '🛍️'], [/inversi[oó]n|FBCF|FNDR|aprobado|presupuest|ejecut|devengad|contrafactual|\$/i, '💰'],
   [/PIB|producto|crecimiento|diversific|especializ/i, '📈'], [/poblaci[oó]n|habitantes|censo/i, '👥'],
 ];
+const ICO_CAP = {panorama: '📋', territorio: '👥', economia: '🏭', vinculos: '🔗', coberturas: '🎓', inversion: '💰', metodo: '🧭'};
 const ico = s => { const t = String(s || ''); const m = ICONOS.find(([r]) => r.test(t)); return m ? m[1] : ''; };
 const conIco = s => { const i = ico(s); return i ? `<span class="ico" aria-hidden="true">${i}</span>${s}` : s; };
 let PEND = [];
@@ -209,6 +210,7 @@ function vistaHTML(id, v, k) {
   if (v.tipo === 'serie') cuerpo = serieSVG(v);
   else if (v.tipo === 'ranking') cuerpo = rankingHTML(v);
   else if (v.tipo === 'kpi') cuerpo = kpiHTML(v);
+  else if (v.tipo === 'barras_comunas') cuerpo = barrasComunasHTML(v, dom);
   else if (v.tipo === 'mapa') { const cs = Object.keys(v.cortes);
     cuerpo = `${cs.length > 1 ? `<div class="seg" data-mapa="${dom}" style="margin-bottom:8px">${cs.map((c, i) => `<button data-k="${c}" class="${i === cs.length - 1 ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="${dom}" class="map" style="height:420px"></div>`;
@@ -216,6 +218,43 @@ function vistaHTML(id, v, k) {
   return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${conIco(tit)}</h3><span class="mono" style="color:var(--mute);font-size:11px">${id}</span></div>
     <p class="help">${v.unidad ? 'Unidad: ' + v.unidad : ''}</p>${cuerpo}
     <div class="figfoot">${v.fuente || ''}${v.nota ? '. ' + T(v.nota) : ''}</div></div>`;
+}
+/* Barras por comuna (I3.2): las 54 comunas en X —Biobío y luego Ñuble, cada una en orden alfabético— con dos barras,
+   antes y después de 2018. Rótulos verticales. Se cambia entre promedio anual (millones de $ 2025) y por habitante. */
+const BC_MET = {};
+function barrasComunasSVG(v, met) {
+  const C = v.comunas, P = v.periodos, k = met === 'hab' ? 1 : 0, n = C.length;
+  const L = 64, R = 12, T = 30, B = 118, paso = 19, W = L + R + n * paso, H = 430;
+  const vals = C.flatMap(c => P.map(p => (c[p] || [0, 0])[k])), max = Math.max(...vals) || 1;
+  const e10 = 10 ** Math.floor(Math.log10(max / 4));   // escala ajustada: el menor tope entre 4, 5 o 6 marcas redondas
+  const [st, nt] = [1, 2, 2.5, 5, 10].flatMap(q => [4, 5, 6].map(m => [q * e10, m])).filter(([q, m]) => q * m >= max).sort((x, y) => x[0] * x[1] - y[0] * y[1])[0], y1 = st * nt;
+  const sy = y => T + (H - T - B) * (1 - y / y1), ink = cssv('--ink'), mute = cssv('--mute'), line = cssv('--line');
+  const colP = [cssv('--mute'), cssv('--acc')], bw = 7.5;
+  const fmtV = x => k ? Math.round(x).toLocaleString('es-CL') + ' $/hab' : x.toLocaleString('es-CL', {maximumFractionDigits: 0}) + ' millones $';
+  const i16 = C.findIndex(c => c.reg === '16'), xS = L + i16 * paso;
+  let g = `<rect x="${L}" y="${T - 22}" width="${i16 * paso}" height="${H - T - B + 22}" fill="${cssv('--r08')}" opacity=".07"/>
+    <rect x="${xS}" y="${T - 22}" width="${(n - i16) * paso}" height="${H - T - B + 22}" fill="${cssv('--r16')}" opacity=".07"/>
+    <text x="${L + 6}" y="${T - 8}" fill="${cssv('--r08')}" font-size="12.5" font-weight="600">Región del Biobío (${i16} comunas)</text>
+    <text x="${xS + 6}" y="${T - 8}" fill="${cssv('--r16')}" font-size="12.5" font-weight="600">Región de Ñuble (${n - i16} comunas)</text>`;
+  [...Array(nt + 1).keys()].forEach(j => { const y = j * st; g += `<line x1="${L}" x2="${W - R}" y1="${sy(y)}" y2="${sy(y)}" stroke="${line}"/>
+    <text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${Math.round(y).toLocaleString('es-CL')}</text>`; });
+  C.forEach((c, i) => { const x0 = L + i * paso + (paso - 2 * bw) / 2;
+    P.forEach((p, j) => { const val = (c[p] || [0, 0])[k], y = sy(val);
+      g += `<rect x="${x0 + j * bw}" y="${y}" width="${bw - 1}" height="${Math.max(0, sy(0) - y)}" fill="${colP[j]}"><title>${c.nombre} · ${p}: ${fmtV(val)}</title></rect>`; });
+    const xl = L + i * paso + paso / 2 + 4;
+    g += `<text transform="translate(${xl},${sy(0) + 8}) rotate(-90)" text-anchor="end" fill="${ink}" font-size="11">${c.nombre}</text>`; });
+  g += `<line x1="${xS}" x2="${xS}" y1="${T - 22}" y2="${H - 6}" stroke="${mute}" stroke-dasharray="4 3"/>`;
+  return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}" style="max-width:none">${g}</svg>
+    <div class="help" style="margin-top:4px"><span style="color:${colP[0]}">■</span> ${P[0]} (CORE Biobío para ambas regiones) · <span style="color:${colP[1]}">■</span> ${P[1]} (cada CORE)</div>`;
+}
+function barrasComunasHTML(v, dom) {
+  BC_MET[dom] = BC_MET[dom] || 'mill';
+  setTimeout(() => { const seg = document.querySelector(`[data-bc="${dom}"]`); if (!seg) return;
+    seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; BC_MET[dom] = b.dataset.k;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      document.getElementById(dom).innerHTML = barrasComunasSVG(v, BC_MET[dom]); }; }, 0);
+  return `<div class="seg" data-bc="${dom}" style="margin-bottom:8px"><button data-k="mill" class="on">Millones de $ por año</button><button data-k="hab">Pesos por habitante al año</button></div>
+    <div id="${dom}">${barrasComunasSVG(v, BC_MET[dom])}</div>`;
 }
 function kpiHTML(v) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
@@ -505,7 +544,7 @@ function vistaRelato(tok) {
   const [id, k] = tok.split('.');
   const v = IND[id] && IND[id][+k];
   if (!v) return {html: `<div class="card">Vista ${tok} sin datos</div>`};
-  return {html: vistaHTML(id, v, +k)};
+  return {html: vistaHTML(id, v, +k), ancho: !!v.ancho};
 }
 function capitulo(id) {
   const m = E.modulos.find(x => x.id === id), pasos = m.pasos || [];

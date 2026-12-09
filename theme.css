@@ -212,3 +212,20 @@ html.confoto #nav{color:#14202c;background:#ffffff}
 .wrap .mensaje{max-width:none;margin:0 0 26px}
 .wrap .ptexto{max-width:none;margin:0 0 12px}
 .ico{margin-right:6px;font-size:1.05em;font-style:normal}
+/* Portada centrada (2026-12-09): logos, títulos, cifras y tarjetas al centro; las tarjetas en una sola fila y con
+   señal de enlace (título subrayado, flecha y borde acentuado al pasar) */
+#portada .hero{text-align:center}
+#portada .logos-portada{justify-content:center}
+#portada h1,#portada .lead{margin-left:auto;margin-right:auto}
+#portada .facts{justify-content:center}
+#portada .fact small{margin:0 auto}
+#portada .cards{grid-template-columns:repeat(6,minmax(0,1fr));max-width:1180px;margin:0 auto}
+@media (max-width:1100px){#portada .cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:620px){#portada .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#portada .pcard{text-align:left;cursor:pointer;border-color:rgba(255,255,255,.45);transition:transform .15s,border-color .15s,background .15s}
+#portada .pcard b{text-decoration:underline;text-decoration-color:#ffb27f;text-underline-offset:3px;text-decoration-thickness:2px}
+#portada .pcard .ver{display:block;margin-top:8px;font-size:12px;font-weight:600;color:#ffb27f}
+#portada .pcard:hover{transform:translateY(-2px);border-color:#ffb877;background:rgba(255,255,255,.20)}
+#portada .pcard:focus-visible{outline:2px solid #ffb27f;outline-offset:2px}
+#portada a.pcard{display:block;color:#fff;text-decoration:none}
+#portada .pcard .pico{display:block;font-size:22px;line-height:1;margin-bottom:8px}
