@@ -148,3 +148,53 @@ details.mas summary{cursor:pointer;font-weight:600;color:var(--mute)}
 .concl .ir{font-size:12.5px;color:var(--acc);font-weight:600}
 ul.pend{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
 .t tr.hl td{font-weight:600}
+
+/* ===== v16 (2026-12-09): header centrado, foto de fondo por capítulo, gráficos que se amplían y descargan ===== */
+/* Barra: marca a la izquierda, capítulos al centro, tema a la derecha (columnas laterales iguales → menú centrado) */
+#nav{display:grid;grid-template-columns:1fr auto 1fr;gap:10px}
+#nav .brand{justify-self:start;margin-right:0}
+#nav .navscroll{justify-self:center;max-width:100%}
+#nav .navder{justify-self:end;display:flex;align-items:center;gap:8px}
+@media (max-width:1100px){#nav{grid-template-columns:auto 1fr auto}#nav .navscroll{justify-self:stretch}}
+/* Títulos de capítulo y de paso, centrados */
+.vhead{text-align:center}
+.vhead p,.vhead .pregunta{margin-left:auto;margin-right:auto}
+.mensaje{margin:0 auto 26px}
+.phead{justify-content:center;text-align:center}
+.ptexto{margin-left:auto;margin-right:auto}
+h3.acto{justify-content:center;text-align:center}
+/* Foto de fondo por capítulo, con velo; los bloques de texto quedan en blanco encima */
+#fondo-cap{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;display:none}
+#fondo-cap::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,18,26,.50),rgba(12,18,26,.68))}
+body.confoto #fondo-cap{display:block}
+body.confoto .view,body.confoto footer,body.confoto #nav{position:relative;z-index:1}
+body.confoto #nav{position:sticky;z-index:1000}
+body.confoto footer{background:var(--card);margin-top:0}
+body.confoto .wrap>.vhead,body.confoto .wrap>.paso,body.confoto .wrap>details.mas,body.confoto .wrap>h3,
+body.confoto .wrap>h4,body.confoto .wrap>.grid,body.confoto .wrap>.card:not(.lisa){
+  background:color-mix(in srgb,var(--card) 96%,transparent);border-radius:16px;padding:20px 24px;margin-bottom:18px;
+  box-shadow:0 6px 24px rgba(0,0,0,.22);border:0}
+body.confoto .wrap>.mensaje{box-shadow:0 6px 24px rgba(0,0,0,.22)}
+body.confoto .wrap>.vhead h2{margin-top:2px}
+#fotocred-cap{display:none;position:relative;z-index:1;text-align:center;font-size:11px;color:rgba(255,255,255,.8);padding:0 18px 18px}
+body.confoto #fotocred-cap{display:block}
+#fotocred-cap a{color:#ffd2b3}
+/* Gráficos: cursor de lupa, ventana de valores y lupa */
+svg.graf{cursor:zoom-in}
+svg.graf [data-tip]:hover{opacity:.8}
+#gtip{position:fixed;z-index:2000;display:none;pointer-events:none;max-width:320px;background:var(--card);color:var(--ink);
+  border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:500 12.5px var(--font-ui);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+#lupa{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+#lupa[hidden]{display:none}
+#lupa .lcaja{background:var(--card);color:var(--ink);border-radius:14px;max-width:min(1150px,96vw);max-height:94vh;overflow:auto;padding:14px 18px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#lupa .lcab{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:10px;flex-wrap:wrap}
+#lupa .lbtns{display:flex;gap:8px;flex-wrap:wrap}
+#lupa .lbtns button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 12px;font:500 13px var(--font-ui);cursor:pointer}
+#lupa .lbtns button:hover{border-color:var(--acc);color:var(--acc)}
+#lupa #lcuerpo svg{width:min(880px,90vw);height:auto;display:block;max-height:80vh}
+.card .ayuda-graf{font-size:11.5px;color:var(--mute)}
+
+/* móvil: los selectores de corte se parten en líneas y ninguna tarjeta empuja el ancho de la página */
+.seg{flex-wrap:wrap}
+.grid>*{min-width:0}
+@media (max-width:760px){#metodo .card{overflow-x:auto}#metodo table.t{font-size:12px}}

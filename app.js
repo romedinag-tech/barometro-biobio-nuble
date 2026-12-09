@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 15;
+const V = 16;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -61,6 +61,7 @@ function nav(v) {
   document.querySelectorAll('.view').forEach(x => x.classList.remove('on'));
   document.querySelectorAll('#navbtns .vbtn').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   history.replaceState(null, '', v === 'portada' ? location.pathname : '#' + v);
+  fondoCapitulo(v);
   if (v === 'portada') { $('#portada').classList.add('on'); return; }
   if (v === 'panorama') { $('#v-panorama').classList.add('on'); panorama(); }
   else if (v === 'metodo') { $('#v-metodo').classList.add('on'); metodo(); }
@@ -119,7 +120,7 @@ function p1barHTML() {
   return `<div class="card"><h3>Cuánto de cada región se vincula con la otra</h3>
     <p class="help"><span style="color:var(--r16)">■</span> Ñuble hacia el Biobío · <span style="color:var(--r08)">■</span> Biobío hacia Ñuble.
     Cada relación tiene su universo (ver Método): no se suman entre sí.</p>
-    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vínculo entre regiones por relación">
+    <svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vínculo entre regiones por relación">
     ${filas.map((f, i) => { const y = 20 + i * row; return `
       <text x="0" y="${y + 13}" fill="${ink}" font-size="13">${f.r.nombre} <tspan fill="${mute}">${f.c}</tspan></text>
       <rect x="${lab}" y="${y}" width="${sx(f.g['16'].pct) - lab}" height="11" rx="3" fill="${c16}"/>
@@ -148,7 +149,7 @@ function antesDespues() {
       a: r.cortes[c[0]].regiones[s].pct, d: r.cortes[c[c.length - 1]].regiones[s].pct, ca: c[0], cd: c[c.length - 1]})); });
   const max = Math.max(...filas.map(f => Math.max(f.a, f.d))) * 1.1, W = 620, lab = 210, row = 40;
   const sx = v => lab + (W - lab - 80) * v / max, ink = cssv('--ink'), mute = cssv('--mute');
-  const svg = `<svg viewBox="0 0 ${W} ${filas.length * row + 26}" width="100%" role="img" aria-label="Antes y después">
+  const svg = `<svg class="graf" viewBox="0 0 ${W} ${filas.length * row + 26}" width="100%" role="img" aria-label="Antes y después">
     ${filas.map((f, i) => { const y = 24 + i * row, col = cssv('--r' + f.s); return `
       <text x="0" y="${y + 4}" fill="${ink}" font-size="12.5">${f.lab}</text>
       <line x1="${sx(f.a)}" x2="${sx(f.d)}" y1="${y}" y2="${y}" stroke="${col}" stroke-width="3" opacity=".5"/>
@@ -202,12 +203,28 @@ function kpiHTML(v) {
     <div class="kpi ${t.clave === '08' || t.clave === '16' ? 'r' + t.clave : ''}"><div class="lab">${t.lab}</div>
     <div class="val">${f(t.val, t.fmt)}</div><div class="sub">${t.sub || ''}</div></div>`).join('')}</div>`;
 }
+/* Ranking en SVG (antes tabla): así se amplía y se descarga como los demás gráficos.
+   Etiquetas largas en dos líneas; negativos rayados en gris; la fila Biobío + Ñuble resaltada. */
+let RK = 0;
+function partir(s, n) {   // corta un rótulo en líneas de hasta n caracteres, por palabras
+  const out = []; let cur = '';
+  String(s).split(' ').forEach(w => { if ((cur + ' ' + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); });
+  if (cur) out.push(cur); return out;
+}
 function rankingHTML(v) {
-  const max = Math.max(...v.items.map(x => Math.abs(x[1])));
-  return `<table class="t">${v.items.map(([n, val, k]) => `<tr class="${k === 'BB' ? 'hl' : ''}"><td>${n}</td><td class="n">${f(val, v.fmt)}</td>
-    <td style="width:38%"><span class="bar" style="width:${100 * Math.abs(val) / max}%;${val < 0
-      ? `background:repeating-linear-gradient(135deg,${cssv('--mute')} 0 3px,transparent 3px 6px);border:1px solid ${cssv('--mute')}" title="valor negativo`
-      : `background:${COL(k)}`}"></span></td></tr>`).join('')}</table>${v.items.some(x => x[1] < 0) ? '<p class="help" style="margin-top:4px">Barras rayadas en gris: valores negativos.</p>' : ''}`;
+  const max = Math.max(...v.items.map(x => Math.abs(x[1]))) || 1, W = 640, LAB = 300, VAL = 66, B0 = LAB + VAL + 8, BW = W - B0 - 6;
+  const ink = cssv('--ink'), mute = cssv('--mute'), acc = cssv('--acc'), pid = 'rk' + (++RK);
+  let y = 6;
+  const filas = v.items.map(([n, val, k]) => { const ls = partir(n, 44).slice(0, 3), h = Math.max(24, ls.length * 15 + 9), y0 = y; y += h;
+    const w = Math.max(1.5, BW * Math.abs(val) / max), cy = y0 + h / 2, neg = val < 0;
+    return `${k === 'BB' ? `<rect x="0" y="${y0}" width="${W}" height="${h}" fill="${acc}" opacity=".09" rx="4"/>` : ''}
+      <line x1="0" x2="${W}" y1="${y0 + h}" y2="${y0 + h}" stroke="${cssv('--line')}"/>
+      <text x="4" y="${cy - (ls.length - 1) * 7.5 + 4.5}" fill="${ink}" font-size="12.5">${ls.map((l, i) => `<tspan x="4" dy="${i ? 15 : 0}">${l}</tspan>`).join('')}</text>
+      <text x="${LAB + VAL}" y="${cy + 4.5}" text-anchor="end" fill="${ink}" font-size="12" font-family="IBM Plex Mono">${f(val, v.fmt)}</text>
+      <rect x="${B0}" y="${cy - 6}" width="${w}" height="12" rx="3" fill="${neg ? `url(#${pid})` : COL(k)}" ${neg ? `stroke="${mute}"` : ''}><title>${n}: ${f(val, v.fmt)}</title></rect>`; }).join('');
+  return `<svg class="graf" viewBox="0 0 ${W} ${y + 4}" width="100%" role="img" aria-label="${v.titulo || 'ranking'}">
+    <defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="${mute}"/></pattern></defs>${filas}</svg>
+    ${v.items.some(x => x[1] < 0) ? '<p class="help" style="margin-top:4px">Barras rayadas en gris: valores negativos.</p>' : ''}`;
 }
 function serieSVG(v) {
   const W = 620, H = 250, L = 56, R = 16, T = 12, B = 28;
@@ -221,7 +238,7 @@ function serieSVG(v) {
   const tf = v.fmt === 'dec2' ? 'dec2' : v.fmt === 'dec1' ? 'dec1' : 'num';
   const corte = v.corte && v.corte >= x0 && v.corte < x1 ? `<line x1="${sx(v.corte + .5)}" x2="${sx(v.corte + .5)}" y1="${T}" y2="${H - B}" stroke="${mute}" stroke-dasharray="4 4"/>
     <text x="${sx(v.corte + .5) + 4}" y="${T + 10}" fill="${mute}" font-size="10.5">Ñuble región (sep. 2018)</text>` : '';
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}">
+  return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}">
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${line}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, tf)}</text>`).join('')}
     ${anios.map(x => `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5">${x}</text>`).join('')}
     ${corte}
@@ -381,7 +398,7 @@ function ccGrafico(series, alto = 210) {   // series: [{nombre, color, puntos:[[
   const mute = cssv('--mute'), line = cssv('--line');
   const ticks = [0, 1, 2, 3, 4].map(k => k * paso);
   const nb = series.filter(s => s.tipo === 'barra').length || 1; let ib = 0;
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+  return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%">
     <rect x="${sx(d.parcial_desde) - (W - L - R) / (a1 - a0 + 1) / 2}" y="${T}" width="${W - R - sx(d.parcial_desde) + (W - L - R) / (a1 - a0 + 1) / 2}" height="${H - T - B}" fill="${mute}" opacity=".09"/>
     <text x="${W - R - 4}" y="${T + 10}" text-anchor="end" fill="${mute}" font-size="10">cobertura baja</text>
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${line}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10" font-family="IBM Plex Mono">${Math.round(t).toLocaleString('es-CL')}</text>`).join('')}
@@ -500,3 +517,120 @@ function metodo() {
     <h3 style="margin:10px 0 10px">Estado de la arquitectura completa</h3>
     ${E.modulos.filter(m => m.id !== 'metodo').map(m => `<h4 style="margin:18px 0 8px">${m.nombre}</h4>${fichas(m.id)}`).join('')}`;
 }
+
+/* ---------- Fotos de fondo por capítulo (Wikimedia Commons; crédito y licencia obligatorios) ---------- */
+const FOTOS_EXTRA = {
+  caracol: {src: 'img/biobio_concepcion_caracol.jpg', lugar: 'Concepción desde el cerro Caracol', autor: 'Cris.tbl', lic: 'CC BY 4.0', licUrl: 'https://creativecommons.org/licenses/by/4.0/', pag: 'https://commons.wikimedia.org/wiki/File:Vista_de_Concepci%C3%B3n.jpg'},
+  chacabuco: {src: 'img/biobio_puente_chacabuco.jpg', lugar: 'Puente Chacabuco y río Biobío', autor: 'LuisCG11', lic: 'CC BY-SA 4.0', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', pag: 'https://commons.wikimedia.org/wiki/File:Puente_Chacabuco_y_R%C3%ADo_Biob%C3%ADo_-_Wikipaseo_fotogr%C3%A1fico_Concepci%C3%B3n_2019_-_(231).jpg'},
+  nevados: {src: 'img/nuble_nevados_chillan.jpg', lugar: 'Nevados de Chillán', autor: 'Dropus', lic: 'CC BY-SA 4.0', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', pag: 'https://commons.wikimedia.org/wiki/File:Chillan_10.jpg'},
+};
+const FOTO_DE = {panorama: FOTOS[2], territorio: FOTOS_EXTRA.caracol, economia: FOTOS[3], vinculos: FOTOS[0],
+  coberturas: FOTOS[1], inversion: FOTOS_EXTRA.chacabuco, metodo: FOTOS_EXTRA.nevados};
+function fondoCapitulo(v) {
+  const f = FOTO_DE[v], el = $('#fondo-cap'), cr = $('#fotocred-cap');
+  document.body.classList.toggle('confoto', !!f);
+  if (!f) return;
+  el.style.backgroundImage = `url('${f.src}')`;
+  cr.innerHTML = `Fondo: ${f.lugar} · foto: <a href="${f.pag}" target="_blank" rel="noopener">${f.autor}</a>, <a href="${f.licUrl}" target="_blank" rel="noopener">${f.lic}</a>, vía Wikimedia Commons (con velo)`;
+}
+
+/* ---------- Gráficos interactivos (piezas de la skill grafico-interactivo, sobre el motor propio del portal):
+   valor al pasar el mouse, clic para ampliar y descarga PNG (3×) o SVG con título, leyenda y fuente ---------- */
+const NSV = 'http://www.w3.org/2000/svg';
+function tipDom() { let t = $('#gtip'); if (!t) { t = document.createElement('div'); t.id = 'gtip'; document.body.appendChild(t); } return t; }
+document.addEventListener('mouseover', ev => {
+  const el = ev.target.closest && ev.target.closest('svg.graf *');
+  if (!el) return;
+  const tt = el.querySelector(':scope > title');               // el <title> nativo pasa a data-tip (sin la demora del navegador)
+  if (tt) { el.dataset.tip = tt.textContent; tt.remove(); }
+});
+document.addEventListener('mousemove', ev => {
+  const el = ev.target.closest && ev.target.closest('svg.graf [data-tip]'), t = tipDom();
+  if (!el) { t.style.display = 'none'; return; }
+  t.textContent = el.dataset.tip; t.style.display = 'block';
+  const x = Math.min(ev.clientX + 14, innerWidth - t.offsetWidth - 8), y = Math.max(8, ev.clientY - t.offsetHeight - 12);
+  t.style.left = x + 'px'; t.style.top = y + 'px';
+});
+function tituloDe(svg) {   // el h3 más cercano antes del gráfico, dentro de su tarjeta
+  let n = svg;
+  while (n && !n.classList?.contains('card')) {
+    let s = n.previousElementSibling;
+    while (s) { if (s.matches('h3')) return s.textContent.trim(); const h = [...s.querySelectorAll('h3')].pop(); if (h) return h.textContent.trim(); s = s.previousElementSibling; }
+    n = n.parentElement;
+  }
+  const h = n && n.querySelector('h3'); return h ? h.textContent.trim() : 'Gráfico';
+}
+function resuelveColor(c) { const m = /var\((--[\w-]+)\)/.exec(c || ''); return m ? cssv(m[1]) : c; }
+function leyendaDe(svg) {   // ítems de color (●, ■, ╌) de los .help vecinos del gráfico
+  const cont = svg.parentElement, out = [], textos = [];
+  cont.querySelectorAll(':scope > .help, :scope > p.help').forEach(h => {
+    if (!h.querySelector('span[style*="color"]')) { const t = h.textContent.trim(); if (t && !/^Unidad:/.test(t)) textos.push(t); return; }
+    h.innerHTML.split(/ · /).forEach(trozo => { const d = document.createElement('div'); d.innerHTML = trozo;
+      const sp = d.querySelector('span[style*="color"]'), col = sp ? resuelveColor(sp.style.color) : cssv('--ink');
+      const glifo = sp ? sp.textContent.trim() : ''; if (sp) sp.remove();
+      const txt = d.textContent.replace(/\s+/g, ' ').trim(); if (txt) out.push({col, glifo, txt}); });
+  });
+  return {items: out, textos};
+}
+function unidadDe(svg) { const c = svg.closest('.card'); const h = c && [...c.querySelectorAll('p.help')].find(p => /^Unidad:/.test(p.textContent.trim()));
+  return h ? h.textContent.trim() : (svg.parentElement.querySelector(':scope > p.help')?.textContent.trim() || ''); }
+const escX = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/* compone un SVG autónomo: título, unidad, el gráfico, la leyenda y la fuente, sobre el fondo de la tarjeta */
+function svgCompuesto(svg) {
+  const vb = (svg.getAttribute('viewBox') || '0 0 640 300').split(/\s+/).map(Number), W = Math.max(vb[2], 560), P = 18;
+  const ink = cssv('--ink'), mute = cssv('--mute'), fondo = cssv('--card') || '#fff', cpl = Math.floor((W - 2 * P) / 6.4);
+  const card = svg.closest('.card'), tit = tituloDe(svg), uni = unidadDe(svg), ley = leyendaDe(svg);
+  const fuente = (card && card.querySelector('.figfoot')) ? card.querySelector('.figfoot').textContent.replace(/\s+/g, ' ').trim() : '';
+  let y = P + 18, partes = [`<text x="${P}" y="${y}" font-size="16" font-weight="600" fill="${ink}">${escX(tit)}</text>`];
+  if (uni) { y += 18; partes.push(`<text x="${P}" y="${y}" font-size="11.5" fill="${mute}">${escX(uni)}</text>`); }
+  y += 10;
+  const c = svg.cloneNode(true); c.removeAttribute('class'); c.setAttribute('x', P); c.setAttribute('y', y);
+  c.setAttribute('width', vb[2]); c.setAttribute('height', vb[3]); c.removeAttribute('style');
+  c.querySelectorAll('[data-tip]').forEach(n => { const t = document.createElementNS(NSV, 'title'); t.textContent = n.dataset.tip; n.appendChild(t); n.removeAttribute('data-tip'); });
+  partes.push(new XMLSerializer().serializeToString(c)); y += vb[3] + 14;
+  if (ley.items.length) { let x = P; y += 4;
+    ley.items.forEach(it => { const t = `${it.glifo ? it.glifo + ' ' : ''}${it.txt}`, w = t.length * 6.3 + 18;
+      if (x + w > W - P && x > P) { x = P; y += 17; }
+      partes.push(`<text x="${x}" y="${y}" font-size="11.5" fill="${ink}"><tspan fill="${it.col}">${escX(it.glifo || '●')}</tspan> ${escX(it.txt)}</text>`); x += w; });
+    y += 18; }
+  ley.textos.forEach(t => partir(t, cpl).forEach(l => { partes.push(`<text x="${P}" y="${y}" font-size="11" fill="${mute}">${escX(l)}</text>`); y += 15; }));
+  if (fuente) { y += 2; partir('Fuente: ' + fuente, cpl).forEach(l => { partes.push(`<text x="${P}" y="${y}" font-size="10.5" fill="${mute}">${escX(l)}</text>`); y += 14; }); }
+  partes.push(`<text x="${P}" y="${y + 6}" font-size="10" fill="${mute}">Barómetro Biobío–Ñuble · CREASUR, Universidad de Concepción</text>`);
+  const H = y + 18;
+  return {texto: `<svg xmlns="${NSV}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">`
+    + `<rect width="${W}" height="${H}" fill="${fondo}"/>${partes.join('')}</svg>`, W, H, tit};
+}
+let LUPA = null;
+function lupaDom() {
+  let L = $('#lupa'); if (L) return L;
+  L = document.createElement('div'); L.id = 'lupa'; L.hidden = true; L.setAttribute('role', 'dialog'); L.setAttribute('aria-modal', 'true');
+  L.innerHTML = `<div class="lcaja"><div class="lcab"><b id="ltit"></b><span class="lbtns">
+    <button type="button" data-acc="png">Descargar PNG</button><button type="button" data-acc="svg">Descargar SVG</button>
+    <button type="button" data-acc="cerrar" aria-label="Cerrar">Cerrar ✕</button></span></div><div id="lcuerpo"></div></div>`;
+  L.addEventListener('click', ev => { const b = ev.target.closest('[data-acc]');
+    if (b) { const a = b.dataset.acc; if (a === 'png') bajaPNG(); else if (a === 'svg') bajaSVG(); else cierraLupa(); }
+    else if (ev.target === L) cierraLupa(); });
+  document.body.appendChild(L); return L;
+}
+function abreLupa(svg) {
+  const comp = svgCompuesto(svg), L = lupaDom();
+  LUPA = comp; $('#ltit').textContent = comp.tit;
+  $('#lcuerpo').innerHTML = comp.texto;
+  L.hidden = false; document.body.style.overflow = 'hidden';
+}
+function cierraLupa() { const L = $('#lupa'); if (L) L.hidden = true; document.body.style.overflow = ''; }
+const nomArchivo = () => (LUPA.tit || 'grafico').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 70);
+function baja(blob, ext) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomArchivo() + '.' + ext; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+function bajaSVG() { if (LUPA) baja(new Blob([LUPA.texto], {type: 'image/svg+xml;charset=utf-8'}), 'svg'); }
+function bajaPNG() { if (!LUPA) return;
+  const K = 3, cv = document.createElement('canvas'); cv.width = LUPA.W * K; cv.height = LUPA.H * K;
+  const cx = cv.getContext('2d'), img = new Image();
+  img.onload = () => { cx.drawImage(img, 0, 0, cv.width, cv.height); cv.toBlob(b => baja(b, 'png')); };
+  img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(LUPA.texto)));
+}
+document.addEventListener('click', ev => {
+  const svg = ev.target.closest && ev.target.closest('svg.graf');
+  if (!svg || svg.closest('#lupa') || ev.target.closest('button')) return;
+  abreLupa(svg);
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') cierraLupa(); });
