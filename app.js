@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 26;
+const V = 29;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -232,7 +232,7 @@ function barrasComunasSVG(v, met) {
   const e10 = 10 ** Math.floor(Math.log10(max / 4));   // escala ajustada: el menor tope entre 4, 5 o 6 marcas redondas
   const [st, nt] = [1, 2, 2.5, 5, 10].flatMap(q => [4, 5, 6].map(m => [q * e10, m])).filter(([q, m]) => q * m >= max).sort((x, y) => x[0] * x[1] - y[0] * y[1])[0], y1 = st * nt;
   const sy = y => T + (H - T - B) * (1 - y / y1), ink = cssv('--ink'), mute = cssv('--mute'), line = cssv('--line');
-  const colP = [cssv('--mute'), cssv('--acc')], bw = 7.5;
+  const colP = ['#9aa5b1', null], colD = reg => cssv(reg === '08' ? '--r08' : '--r16'), bw = 7.5;
   const fmtV = x => k ? Math.round(x).toLocaleString('es-CL') + ' $/hab' : x.toLocaleString('es-CL', {maximumFractionDigits: 0}) + ' millones $';
   const i16 = C.findIndex(c => c.reg === '16'), xS = L + i16 * paso;
   let g = `<rect x="${L}" y="${T - 22}" width="${i16 * paso}" height="${H - T - B + 22}" fill="${cssv('--r08')}" opacity=".07"/>
@@ -243,20 +243,20 @@ function barrasComunasSVG(v, met) {
     <text x="${L - 6}" y="${sy(y) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${Math.round(y).toLocaleString('es-CL')}</text>`; });
   C.forEach((c, i) => { const x0 = L + i * paso + (paso - 2 * bw) / 2;
     P.forEach((p, j) => { const val = (c[p] || [0, 0])[k], y = sy(val);
-      g += `<rect x="${x0 + j * bw}" y="${y}" width="${bw - 1}" height="${Math.max(0, sy(0) - y)}" fill="${colP[j]}"><title>${c.nombre} · ${p}: ${fmtV(val)}</title></rect>`; });
+      g += `<rect x="${x0 + j * bw}" y="${y}" width="${bw - 1}" height="${Math.max(0, sy(0) - y)}" fill="${j ? colD(c.reg) : colP[0]}"><title>${c.nombre} · ${p}: ${fmtV(val)}</title></rect>`; });
     const xl = L + i * paso + paso / 2 + 4;
     g += `<text transform="translate(${xl},${sy(0) + 8}) rotate(-90)" text-anchor="end" fill="${ink}" font-size="11">${c.nombre}</text>`; });
   g += `<line x1="${xS}" x2="${xS}" y1="${T - 22}" y2="${H - 6}" stroke="${mute}" stroke-dasharray="4 3"/>`;
   return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}" style="max-width:none">${g}</svg>
-    <div class="help" style="margin-top:4px"><span style="color:${colP[0]}">■</span> ${P[0]} (CORE Biobío para ambas regiones) · <span style="color:${colP[1]}">■</span> ${P[1]} (cada CORE)</div>`;
+    <div class="help" style="margin-top:4px"><span style="color:${colP[0]}">■</span> ${P[0]} (CORE Biobío para ambas regiones) · <span style="color:${cssv('--r08')}">■</span><span style="color:${cssv('--r16')}">■</span> ${P[1]} (cada CORE, en el color de su región)</div>`;
 }
 function barrasComunasHTML(v, dom) {
-  BC_MET[dom] = BC_MET[dom] || 'mill';
+  BC_MET[dom] = BC_MET[dom] || 'hab';
   setTimeout(() => { const seg = document.querySelector(`[data-bc="${dom}"]`); if (!seg) return;
     seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; BC_MET[dom] = b.dataset.k;
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       document.getElementById(dom).innerHTML = barrasComunasSVG(v, BC_MET[dom]); }; }, 0);
-  return `<div class="seg" data-bc="${dom}" style="margin-bottom:8px"><button data-k="mill" class="on">Millones de $ por año</button><button data-k="hab">Pesos por habitante al año</button></div>
+  return `<div class="seg" data-bc="${dom}" style="margin-bottom:8px"><button data-k="hab" class="${BC_MET[dom] === 'hab' ? 'on' : ''}">Pesos por habitante al año</button><button data-k="mill" class="${BC_MET[dom] === 'mill' ? 'on' : ''}">Millones de $ por año</button></div>
     <div id="${dom}">${barrasComunasSVG(v, BC_MET[dom])}</div>`;
 }
 function kpiHTML(v) {
@@ -294,17 +294,23 @@ function serieSVG(v) {
   const colS = s => CS[s.clave];
   const W = 620, H = 250, L = 56, R = 16, T = 12, B = 28;
   const pts = v.series.flatMap(s => s.puntos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys) * 1.08;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+  // marcas redondas; el cero sólo se fuerza si los datos lo rozan (tasas e índices altos no se aplastan); % tope 100
+  const sinCero = ymin > 0 && ymin > 0.45 * ymax, rango = (sinCero ? ymax - ymin : ymax - Math.min(0, ymin)) || 1;
+  const e10 = 10 ** Math.floor(Math.log10(rango / 4)), st = [1, 2, 2.5, 5, 10].map(q => q * e10).find(q => rango / q <= 5);
+  let y0 = sinCero ? Math.floor(ymin / st) * st : Math.min(0, Math.floor(ymin / st) * st), y1 = Math.ceil(ymax / st) * st;
+  if (y1 === ymax) y1 += st;
+  if (/%/.test(v.unidad || '') && !/signo/.test(v.fmt || '') && ymax <= 100) y1 = Math.min(y1, 100);
   const sx = x => L + (W - L - R) * (x - x0) / Math.max(1, x1 - x0), sy = y => T + (H - T - B) * (1 - (y - y0) / (y1 - y0 || 1));
   const mute = cssv('--mute'), line = cssv('--line');
-  const ticks = [0, .25, .5, .75, 1].map(t => y0 + t * (y1 - y0));
+  const ticks = []; for (let t = y0; t <= y1 + st / 1e6; t += st) ticks.push(t);
   const paso = x1 - x0 > 12 ? 3 : x1 - x0 > 6 ? 2 : 1, anios = [];
   for (let x = x0; x <= x1; x += paso) anios.push(x);
-  const tf = v.fmt === 'dec2' ? 'dec2' : v.fmt === 'dec1' ? 'dec1' : 'num';
+  const tf = st < 0.1 ? 'dec2' : st < 1 ? 'dec1' : 'num';   // los decimales del eje los dicta el paso, no el dato
   const corte = v.corte && v.corte >= x0 && v.corte < x1 ? `<line x1="${sx(v.corte + .5)}" x2="${sx(v.corte + .5)}" y1="${T}" y2="${H - B}" stroke="${mute}" stroke-dasharray="4 4"/>
     <text x="${sx(v.corte + .5) + 4}" y="${T + 10}" fill="${mute}" font-size="10.5">Ñuble región (sep. 2018)</text>` : '';
   return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}">
-    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${line}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, tf)}</text>`).join('')}
+    ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${Math.abs(t) < st / 1e6 && y0 < 0 ? mute : line}" stroke-width="${Math.abs(t) < st / 1e6 && y0 < 0 ? 1.5 : 1}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, tf)}</text>`).join('')}
     ${anios.map(x => `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5">${x}</text>`).join('')}
     ${corte}
     ${v.series.map(s => `<polyline fill="none" stroke="${colS(s)}" stroke-width="2.4" points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
@@ -313,44 +319,61 @@ function serieSVG(v) {
     return `<span style="color:${colS(s)}">●</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
 }
 const MAPAS = {};
+/* Paletas (revisión geovisual del 2026-12-09): azul y rojo sólo para las regiones; secuencial viridis y divergente
+   PRGn con neutro gris (el blanco desaparece sobre el mapa); ambas aptas para daltonismo y sin colores de región. */
+const VIRIDIS = ['#414487', '#2a788e', '#22a884', '#7ad151', '#fde725'];
+const PRGN = ['#762a83', '#af8dc3', '#8a8f96', '#7fbf7b', '#1b7837'];
+const sig2 = x => { if (!x) return 0; const e = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 1); return Math.round(x / e) * e; };
+let GEOB = null;
+const encuadre = m => { GEOB = GEOB || L.geoJSON(GEO).getBounds();
+  m.fitBounds(GEOB, {padding: [8, 8]});                       // el contenedor puede no tener su tamaño final al crear el mapa:
+  setTimeout(() => { m.invalidateSize(); m.fitBounds(GEOB, {padding: [8, 8]}); }, 120); };   // se reencuadra tras el diseño
+const fondoOscuro = () => document.documentElement.dataset.theme === 'dark' || document.documentElement.classList.contains('confoto');
+const capaFondo = m => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${fondoOscuro() ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
+  {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(m);
 function montarVistas() {
   PEND.forEach(({dom, v, corte}) => {
     const el = document.getElementById(dom); if (!el) return;
     MAPAS[dom] && MAPAS[dom].remove();
-    const m = L.map(el, {zoomControl: true, scrollWheelZoom: false}).setView([-37.0, -72.4], 7);
-    const dark = document.documentElement.dataset.theme === 'dark';
-    L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
-      {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(m);
-    MAPAS[dom] = m; let capa, ley;
+    const m = L.map(el, {zoomControl: true, scrollWheelZoom: false});
+    encuadre(m); capaFondo(m);
+    MAPAS[dom] = m; let capa, ley, rotulos;
     const pinta = c => {
       const d = v.cortes[c];
-      if (v.categorias) {  // mapa categórico: el valor es la clave de una categoría
-        capa && m.removeLayer(capa); ley && m.removeControl(ley);
+      capa && m.removeLayer(capa); ley && m.removeControl(ley); rotulos && m.removeLayer(rotulos);
+      if (v.categorias) {  // mapa categórico: el valor es la clave de una categoría (comunidades)
         const cat = x => v.categorias[x] || {nombre: 'sin dato', color: 'transparent'};
-        capa = L.geoJSON(GEO, {style: ft => ({color: cssv(ft.properties.region === '08' ? '--r08' : '--r16'), weight: .7,
-            fillColor: cat(d[ft.properties.cut]).color, fillOpacity: .75}),
-          onEachFeature: (ft, l) => l.bindTooltip(`<b>${ft.properties.nombre}</b><br>${cat(d[ft.properties.cut]).nombre}`, {sticky: true})}).addTo(m);
+        const camb = new Set(v.cambian || []);
+        capa = L.geoJSON(GEO, {style: ft => { const ch = camb.has(ft.properties.cut);
+            return {color: ch ? '#ffffff' : 'rgba(255,255,255,.55)', weight: ch ? 3 : .6, dashArray: ch ? '5 4' : null,
+              fillColor: cat(d[ft.properties.cut]).color, fillOpacity: .85}; },
+          onEachFeature: (ft, l) => l.bindTooltip(`<b>${ft.properties.nombre}</b><br>${cat(d[ft.properties.cut]).nombre}${camb.has(ft.properties.cut) ? '<br><i>cambia de comunidad según el flujo</i>' : ''}`, {sticky: true})}).addTo(m);
+        // rótulo de cada comunidad en el centro de sus comunas
+        const grupos = {};
+        Object.entries(d).forEach(([cut, k]) => { if (CEN[cut]) (grupos[k] = grupos[k] || []).push(CEN[cut]); });
+        rotulos = L.layerGroup(Object.entries(grupos).map(([k, pts]) => L.marker(
+          [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length],
+          {icon: L.divIcon({className: 'rotulo-com', html: `<span>${cat(k).nombre.replace(/^Comunidad de /, '')}</span>`}), interactive: false}))).addTo(m);
         ley = L.control({position: 'bottomright'});
-        ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
-          div.innerHTML = [...new Set(Object.values(d))].map(k => `<i style="background:${cat(k).color}"></i>${cat(k).nombre}`).join('<br>');
+        ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend'), usadas = new Set(Object.values(d));
+          div.innerHTML = Object.keys(v.categorias).filter(k => usadas.has(k)).map(k => `<i style="background:${cat(k).color}"></i>${cat(k).nombre}`).join('<br>')
+            + (camb.size ? `<br><i style="background:transparent;border:2px dashed #fff"></i>cambia según el flujo` : '');
           return div; };
         ley.addTo(m); return;
       }
       const vals = Object.values(d).filter(x => x != null).sort((a, b) => a - b);
+      const div_ = v.divergente || /signo/.test(v.fmt || '') && vals[0] < 0 && vals[vals.length - 1] > 0;
       let cortes, rampa;
-      if (v.divergente) { const mx = Math.max(...vals.map(Math.abs)); cortes = [-mx / 2, -mx / 10, mx / 10, mx / 2];
-        rampa = ['#2c7bb6', '#abd9e9', '#f2f2f2', '#fdae61', '#d7191c']; }
-      else { cortes = [.2, .4, .6, .8].map(q => vals[Math.floor(q * (vals.length - 1))]);
-        rampa = ['#fff5eb', '#fdd0a2', '#fd8d3c', '#d94801', '#7f2704']; }
-      const col = x => x == null ? 'transparent' : rampa[cortes.filter(t => x >= t).length];
-      capa && m.removeLayer(capa); ley && m.removeControl(ley);
-      capa = L.geoJSON(GEO, {style: ft => ({color: cssv(ft.properties.region === '08' ? '--r08' : '--r16'), weight: .7,
-          fillColor: col(d[ft.properties.cut]), fillOpacity: .8}),
+      if (div_) { const mx = Math.max(...vals.map(Math.abs)); cortes = [-mx / 2, -mx / 10, mx / 10, mx / 2].map(sig2); rampa = PRGN; }
+      else { cortes = [.2, .4, .6, .8].map(q => sig2(vals[Math.floor(q * (vals.length - 1))])); rampa = VIRIDIS; }
+      const clase = x => cortes.filter(t => x >= t).length, col = x => x == null ? 'transparent' : rampa[clase(x)];
+      capa = L.geoJSON(GEO, {style: ft => ({color: 'rgba(255,255,255,.55)', weight: .6,
+          fillColor: col(d[ft.properties.cut]), fillOpacity: .85}),
         onEachFeature: (ft, l) => l.bindTooltip(`<b>${ft.properties.nombre}</b><br>${f(d[ft.properties.cut], v.fmt)} ${v.unidad || ''}`, {sticky: true})}).addTo(m);
       ley = L.control({position: 'bottomright'});
       ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
-        const lims = v.divergente ? [vals[0], ...cortes, vals[vals.length - 1]] : [vals[0], ...cortes, vals[vals.length - 1]];
-        div.innerHTML = rampa.map((r, i) => `<i style="background:${r}"></i>${f(lims[i], v.fmt)} – ${f(lims[i + 1], v.fmt)}`).join('<br>');
+        const lims = [vals[0], ...cortes, vals[vals.length - 1]], n = rampa.map((_, i) => vals.filter(x => clase(x) === i).length);
+        div.innerHTML = `<b>${v.unidad || ''}</b><br>` + rampa.map((r, i) => n[i] ? `<i style="background:${r}"></i>${f(i ? lims[i] : vals[0], v.fmt)} a ${f(i < 4 ? lims[i + 1] : vals[vals.length - 1], v.fmt)} <span style="opacity:.7">(${n[i]})</span>` : '').filter(Boolean).join('<br>');
         return div; };
       ley.addTo(m);
     };
@@ -363,70 +386,124 @@ function montarVistas() {
 }
 
 /* ---------- Explorador de flujos (paso FLUJOS): se redibuja sólo a sí mismo ---------- */
-let MAPA, CAPA, LINEAS, BASE, SEL = {rel: 'trabajo', corte: null, sentido: '16', foco: null};
+let MAPA, CAPA, LINEAS, BASE, LEYG, SEL = {rel: 'trabajo', corte: null, sentido: '16', foco: null, top: '20', alcance: 'entre'};
 
 function flujosHTML() { return '<div id="flujos"></div>'; }
+/* Explorador de flujos (rehecho el 2026-12-09, pedido de Rodrigo): líneas de deseo curvas, grosor según el vínculo,
+   selector de los N pares mayores, alcance «entre regiones» o «todos los destinos», y clic en una comuna para ver hacia
+   y desde qué comunas se vincula, con su ranking al lado. */
 function flujos() {
   const el = $('#flujos'); if (!el) return;
   const r = rel(SEL.rel); SEL.corte = SEL.corte && r.cortes[SEL.corte] ? SEL.corte : ultimo(r);
+  const seg = (id, k, ops) => `<div class="seg" id="${id}">${ops.map(([v, t]) => `<button data-k="${v}" class="${String(SEL[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   el.innerHTML = `
     <div class="ctrls">
-      <div class="seg" id="sRel">${VIN.relaciones.map(x => `<button data-k="${x.id}" class="${x.id === SEL.rel ? 'on' : ''}">${x.nombre}</button>`).join('')}</div>
-      <div class="seg" id="sCorte">${Object.keys(r.cortes).sort().map(c => `<button data-k="${c}" class="${c === SEL.corte ? 'on' : ''}">${c}</button>`).join('')}</div>
-      <div class="seg" id="sSent"><button data-k="16" class="${SEL.sentido === '16' ? 'on' : ''}">Ñuble → Biobío</button><button data-k="08" class="${SEL.sentido === '08' ? 'on' : ''}">Biobío → Ñuble</button></div>
+      ${seg('sRel', 'rel', VIN.relaciones.map(x => [x.id, x.nombre]))}
+      ${seg('sCorte', 'corte', Object.keys(r.cortes).sort().map(c => [c, c]))}
+      ${seg('sSent', 'sentido', [['16', 'Desde Ñuble'], ['08', 'Desde el Biobío']])}
     </div>
-    <div class="grid g4" id="vkpi" style="margin-bottom:14px"></div>
+    <div class="ctrls" style="margin-top:8px">
+      <span class="help" style="margin:0 6px 0 0">Mostrar</span>${seg('sTop', 'top', [['10', '10 mayores'], ['20', '20'], ['50', '50'], ['todos', 'Todos']])}<span class="help" id="sTopPct" style="margin:0 0 0 8px"></span>
+      <span class="help" style="margin:0 6px 0 12px">Alcance</span>${seg('sAlc', 'alcance', [['entre', 'Entre regiones'], ['todos', 'Todos los destinos']])}
+      ${SEL.foco ? `<button class="seg-x" id="sFoco">Quitar ${NOM[SEL.foco]} ✕</button>` : ''}
+    </div>
+    <div class="grid g4" id="vkpi" style="margin:14px 0"></div>
     <div class="grid g2">
-      <div class="card"><h3 id="mtit"></h3><p class="help">Color: % del universo de cada comuna que se vincula con la otra región. Líneas: pares con 5 o más personas. Clic en una comuna para ver sus destinos.</p>
+      <div class="card"><h3 id="mtit"></h3><p class="help">Color de la comuna: % de su universo que se vincula con la otra región. Líneas curvas: cada par con 5 o más personas, del origen al destino (punto); el grosor es proporcional a las personas. Clic en una comuna para ver hacia y desde dónde se vincula.</p>
         <div id="map" class="map"></div><div class="figfoot" id="mfoot"></div></div>
-      <div class="card"><h3 id="ttit">Principales pares entre regiones</h3><p class="help" id="tdef"></p><div id="tabla"></div></div>
+      <div class="card"><h3 id="ttit"></h3><p class="help" id="tdef"></p><div id="tabla"></div></div>
     </div>`;
-  const clic = (id, k) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SEL[k] = b.dataset.k; if (k === 'rel') SEL.corte = null; SEL.foco = null; flujos(); };
-  clic('#sRel', 'rel'); clic('#sCorte', 'corte'); clic('#sSent', 'sentido');
-  MAPA && MAPA.remove(); MAPA = L.map('map', {zoomControl: true, attributionControl: true}).setView([-37.0, -72.4], 8);
+  const clic = (id, k) => { const b0 = $(id); if (b0) b0.onclick = e => { const b = e.target.closest('button'); if (!b) return; SEL[k] = b.dataset.k; if (k === 'rel') SEL.corte = null; if (k === 'rel' || k === 'corte') SEL.foco = null; flujos(); }; };
+  clic('#sRel', 'rel'); clic('#sCorte', 'corte'); clic('#sSent', 'sentido'); clic('#sTop', 'top'); clic('#sAlc', 'alcance');
+  if ($('#sFoco')) $('#sFoco').onclick = () => { SEL.foco = null; flujos(); };
+  MAPA && MAPA.remove(); MAPA = L.map('map', {zoomControl: true, attributionControl: true}); encuadre(MAPA);
   base(); dibujaMapa();
 }
 
 function base() {
   BASE && MAPA.removeLayer(BASE);
-  const dark = document.documentElement.dataset.theme === 'dark';
+  const dark = document.documentElement.dataset.theme === 'dark' || document.documentElement.classList.contains('confoto');
   BASE = L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
     {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(MAPA);
 }
 
-const RAMPA = ['#fff5eb', '#fdd0a2', '#fd8d3c', '#d94801', '#7f2704'];
+const RAMPA = VIRIDIS;
 const cortes = [1, 5, 15, 40];
 const colorDe = v => v == null ? 'transparent' : RAMPA[cortes.filter(c => v >= c).length];
+/* curva cuadrática de a a b, combada a la derecha del sentido de viaje: la ida y la vuelta no se pisan */
+function curva(a, b, k = 0.18, n = 24) {
+  const [y1, x1] = a, [y2, x2] = b, dx = x2 - x1, dy = y2 - y1, cx = (x1 + x2) / 2 + dy * k, cy = (y1 + y2) / 2 - dx * k, pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t;
+    pts.push([u * u * y1 + 2 * u * t * cy + t * t * y2, u * u * x1 + 2 * u * t * cx + t * t * x2]); }
+  return pts;
+}
 
 function dibujaMapa() {
   const r = rel(SEL.rel), d = r.cortes[SEL.corte], s = SEL.sentido, otra = s === '16' ? '08' : '16';
-  CAPA && MAPA.removeLayer(CAPA); LINEAS && MAPA.removeLayer(LINEAS);
+  CAPA && MAPA.removeLayer(CAPA); LINEAS && MAPA.removeLayer(LINEAS); LEYG && MAPA.removeControl(LEYG);
   CAPA = L.geoJSON(GEO, {
-    style: f => { const reg = f.properties.region, c = d.comunas[f.properties.cut];
-      return {color: cssv(reg === '08' ? '--r08' : '--r16'), weight: f.properties.cut === SEL.foco ? 3 : 0.8,
-        fillColor: reg === s ? colorDe(c && c.pct) : cssv('--line'), fillOpacity: reg === s ? 0.78 : 0.35}; },
+    style: f => { const reg = f.properties.region, c = d.comunas[f.properties.cut], foc = f.properties.cut === SEL.foco;
+      return {color: foc ? '#ffffff' : cssv(reg === '08' ? '--r08' : '--r16'), weight: foc ? 3.5 : 0.8,
+        fillColor: reg === s || SEL.foco ? colorDe(c && c.pct) : cssv('--line'), fillOpacity: reg === s || SEL.foco ? 0.62 : 0.3}; },
     onEachFeature: (f, l) => { const c = d.comunas[f.properties.cut];
-      l.bindTooltip(`<b>${f.properties.nombre}</b><br>${c ? `${pct(c.pct)} · ${fmt(c.hacia_otra)} de ${fmt(c.universo)}` : 's/d'}`, {sticky: true});
-      l.on('click', () => { SEL.foco = SEL.foco === f.properties.cut ? null : f.properties.cut; dibujaMapa(); }); }
+      l.bindTooltip(`<b>${f.properties.nombre}</b><br>${c ? `${pct(c.pct)} se vincula con la otra región · ${fmt(c.hacia_otra)} de ${fmt(c.universo)}` : 's/d'}<br><i>clic: ver sus vínculos</i>`, {sticky: true});
+      l.on('click', () => { SEL.foco = SEL.foco === f.properties.cut ? null : f.properties.cut; flujos(); }); }
   }).addTo(MAPA);
-  const pares = d.pares.filter(p => p[0].slice(0, 2) === s && (!SEL.foco || p[0] === SEL.foco || p[1] === SEL.foco));
+  const base_ = SEL.alcance === 'todos' && d.pares_todos ? d.pares_todos : d.pares;
+  let pares = SEL.foco ? base_.filter(p => p[0] === SEL.foco || p[1] === SEL.foco) : base_.filter(p => p[0].slice(0, 2) === s);
+  pares = pares.filter(p => CEN[p[0]] && CEN[p[1]]).sort((a, b) => b[2] - a[2]);
+  const totPers = pares.reduce((a, p) => a + p[2], 0);
+  if (SEL.top !== 'todos') pares = pares.slice(0, +SEL.top);
   const mx = Math.max(1, ...pares.map(p => p[2]));
-  LINEAS = L.layerGroup(pares.filter(p => CEN[p[0]] && CEN[p[1]]).map(p =>
-    L.polyline([CEN[p[0]], CEN[p[1]]], {color: cssv(s === '16' ? '--r16' : '--r08'), weight: 1 + 9 * Math.sqrt(p[2] / mx), opacity: .65})
-      .bindTooltip(`${NOM[p[0]]} → ${NOM[p[1]]}: <b>${fmt(p[2])}</b>`))).addTo(MAPA);
-  const g = d.regiones[s];
-  $('#mtit').textContent = `${r.nombre} ${SEL.corte} · ${REG[s]} → ${REG[otra]}${SEL.foco ? ' · ' + NOM[SEL.foco] : ''}`;
-  $('#mfoot').textContent = `Fuente: ${r.fuente}. Pares con menos de 5 personas no publicados: ${fmt(d.suprimidos.pares)} (suman ${fmt(d.suprimidos.personas)} personas, incluidas en los totales).`;
+  /* grosor por clases fijas, iguales para todos los cortes y relaciones (5–19, 20–49, 50–99, 100–249, 250+) */
+  const CLASES = [[5, 1.2], [20, 2.5], [50, 4.5], [100, 7], [250, 10]];
+  const grosor = n => CLASES.filter(([c]) => n >= c).pop()?.[1] ?? 1;
+  if ($('#sTopPct')) $('#sTopPct').textContent = SEL.top === 'todos' ? '' : `= ${pct(100 * pares.reduce((a, p) => a + p[2], 0) / (totPers || 1))} de las personas de estos pares`;
+  const cruza = p => p[0].slice(0, 2) !== p[1].slice(0, 2);
+  const colorPar = p => SEL.foco ? (p[0] === SEL.foco ? '#ffb14e' : '#6cd4ff') : (cruza(p) ? cssv(s === '16' ? '--r16' : '--r08') : '#b9c4d0');
+  LINEAS = L.layerGroup();
+  [...pares].reverse().forEach(p => {   // los mayores al final: quedan encima
+    const pts = curva(CEN[p[0]], CEN[p[1]]), w = grosor(p[2]), col = colorPar(p);
+    L.polyline(pts, {color: '#0b1118', weight: w + 2, opacity: .35, interactive: false}).addTo(LINEAS);
+    L.polyline(pts, {color: col, weight: w, opacity: .35 + .055 * w, lineCap: 'round'})
+      .bindTooltip(`${NOM[p[0]]} → ${NOM[p[1]]}: <b>${fmt(p[2])}</b> personas`, {sticky: true}).addTo(LINEAS);
+    L.circleMarker(CEN[p[1]], {radius: Math.max(2.5, w / 2), color: '#0b1118', weight: 1, fillColor: col, fillOpacity: 1, interactive: false}).addTo(LINEAS);
+  });
+  LINEAS.addTo(MAPA);
+  LEYG = L.control({position: 'bottomright'});
+  LEYG.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
+    const nom = ['5–19', '20–49', '50–99', '100–249', '250 o más'];
+    div.innerHTML = `<b>Personas por par</b><br>` + CLASES.map(([c, w], i) => `<span style="display:inline-block;width:34px;height:${Math.max(1.5, w)}px;background:#c9d2dc;vertical-align:middle;margin-right:6px;border-radius:2px"></span>${nom[i]}`).join('<br>')
+      + (SEL.foco ? `<br><span style="color:#ffb14e">━</span> sale de ${NOM[SEL.foco]}<br><span style="color:#6cd4ff">━</span> llega a ${NOM[SEL.foco]}`
+        : SEL.alcance === 'todos' ? `<br><span style="color:${cssv(s === '16' ? '--r16' : '--r08')}">━</span> cruza el límite<br><span style="color:#b9c4d0">━</span> dentro de la región` : '');
+    return div; };
+  LEYG.addTo(MAPA);
+  const tot = (SEL.alcance === 'todos' && d.pares_todos ? d.pares_todos : d.pares);
+  $('#mtit').textContent = SEL.foco ? `${r.nombre} ${SEL.corte} · vínculos de ${NOM[SEL.foco]}` : `${r.nombre} ${SEL.corte} · desde ${REG[s]}${SEL.alcance === 'entre' ? ' hacia ' + REG[otra] : ''}`;
+  $('#mfoot').textContent = `Fuente: ${r.fuente}. Se muestran ${SEL.top === 'todos' ? 'todos los' : 'los ' + SEL.top + ' mayores'} pares (${pares.length}). Pares entre regiones con menos de 5 personas no publicados: ${fmt(d.suprimidos.pares)} (suman ${fmt(d.suprimidos.personas)} personas, incluidas en los totales).`;
   $('#tdef').textContent = r.definicion;
   $('#vkpi').innerHTML = ['16', '08'].map(x => { const q = d.regiones[x];
     return `<div class="kpi r${x}"><div class="lab">${REG[x]} → ${REG[x === '16' ? '08' : '16']}</div><div class="val">${pct(q.pct)}</div><div class="sub">${fmt(q.hacia_otra)} de ${fmt(q.universo)}</div></div>`; }).join('')
     + `<div class="kpi"><div class="lab">Asimetría (Ñuble ÷ Biobío, en %)</div><div class="val">${(d.regiones['16'].pct / d.regiones['08'].pct).toLocaleString('es-CL', {maximumFractionDigits: 1})}×</div><div class="sub">cuántas veces más depende Ñuble</div></div>`
     + (SEL.rel === 'migracion' ? `<div class="kpi"><div class="lab">Saldo neto para Ñuble</div><div class="val">${fmt(d.regiones['08'].hacia_otra - d.regiones['16'].hacia_otra)}</div><div class="sub">llegan desde el Biobío menos salen hacia él</div></div>`
       : `<div class="kpi"><div class="lab">Diferencia en personas</div><div class="val">${fmt(d.regiones['16'].hacia_otra - d.regiones['08'].hacia_otra)}</div><div class="sub">de Ñuble al Biobío menos del Biobío a Ñuble</div></div>`);
-  const top = pares.slice(0, 18), m2 = Math.max(1, ...top.map(p => p[2]));
-  $('#tabla').innerHTML = `<table class="t"><tr><th>Origen</th><th>Destino</th><th class="n">Personas</th><th></th></tr>${top.map(p => `
-    <tr><td>${NOM[p[0]] || p[0]}</td><td>${NOM[p[1]] || p[1]}</td><td class="n">${fmt(p[2])}</td>
-    <td style="width:30%"><span class="bar" style="width:${100 * p[2] / m2}%;background:var(--r${s})"></span></td></tr>`).join('')}</table>`;
+  // tabla: con foco, sus destinos y orígenes con % de su universo; sin foco, los pares mostrados
+  let filas;
+  if (SEL.foco) {
+    const u = (d.comunas[SEL.foco] || {}).universo;
+    const sal = tot.filter(p => p[0] === SEL.foco), lle = tot.filter(p => p[1] === SEL.foco);
+    $('#ttit').textContent = `${NOM[SEL.foco]}: hacia dónde y desde dónde`;
+    const tabla = (lista, tit, col, campo) => `<tr><th colspan="4" style="color:${col}">${tit}</th></tr>` + lista.slice(0, 10).map(p => `
+      <tr><td colspan="2">${NOM[p[campo]] || p[campo]}</td><td class="n">${fmt(p[2])}</td><td class="n">${campo === 1 && u ? pct(100 * p[2] / u) : ''}</td></tr>`).join('');
+    filas = `<table class="t"><tr><th colspan="2">Comuna</th><th class="n">Personas</th><th class="n">% de su universo</th></tr>${tabla(sal, 'Sale hacia', '#ffb14e', 1)}${tabla(lle, 'Llega desde', '#6cd4ff', 0)}</table>`;
+  } else {
+    $('#ttit').textContent = 'Pares que se muestran en el mapa';
+    const m2 = Math.max(1, ...pares.map(p => p[2]));
+    filas = `<table class="t"><tr><th>Origen</th><th>Destino</th><th class="n">Personas</th><th></th></tr>${pares.slice(0, 20).map(p => `
+      <tr><td>${NOM[p[0]] || p[0]}</td><td>${NOM[p[1]] || p[1]}</td><td class="n">${fmt(p[2])}</td>
+      <td style="width:30%"><span class="bar" style="width:${100 * p[2] / m2}%;background:${colorPar(p)}"></span></td></tr>`).join('')}</table>`;
+  }
+  $('#tabla').innerHTML = filas;
 }
 
 /* ---------- CORECOM: lo aprobado por los CORE, comuna por comuna y año a año (data: IND._core_anual) ---------- */
@@ -445,7 +522,7 @@ function ccCortes() {   // cortes fijos para todos los años comparables (2014�
   vals.sort((x, y) => x - y);
   return [.2, .4, .6, .8].map(q => vals[Math.floor(q * (vals.length - 1))]);
 }
-const CCRAMPA = ['#fff5eb', '#fdd0a2', '#fd8d3c', '#d94801', '#7f2704'];
+const CCRAMPA = VIRIDIS;
 function ccTerr(reg, a, todo) {   // suma comunal de las comunas de una región; todo=true: lo aprobado por su CORE en todos los ámbitos
   const d = ccD();
   if (todo) { const g = reg === '16' && a <= 2018 ? null : d.gore[reg] && d.gore[reg][a]; if (!g) return null;
@@ -503,13 +580,10 @@ function coreCom() {
       $('#ccAnio').value = CC.anio; ccPinta(); }, 1100);
     $('#ccPlay').textContent = '❚❚ Pausa'; };
   CCMAP && CCMAP.remove(); CCCAPA = null;
-  CCMAP = L.map('ccMap', {zoomControl: true, scrollWheelZoom: false}).setView([-37.0, -72.4], 7);
-  const dark = document.documentElement.dataset.theme === 'dark';
-  L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${dark ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
-    {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(CCMAP);
+  CCMAP = L.map('ccMap', {zoomControl: true, scrollWheelZoom: false}); encuadre(CCMAP); capaFondo(CCMAP);
   const ct = ccCortes(), ley = L.control({position: 'bottomright'});
   ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
-    div.innerHTML = `<b>${CC.met === 'hab' ? '$ de 2025 por hab.' : 'millones de $ de 2025'}</b><br><i style="background:#e8e4dc"></i>sin proyecto comunal<br>` +
+    div.innerHTML = `<b>${CC.met === 'hab' ? '$ de 2025 por hab.' : 'millones de $ de 2025'}</b><br><i style="background:#4a4f57"></i>sin proyecto comunal<br>` +
       CCRAMPA.map((r, i) => `<i style="background:${r}"></i>${i === 0 ? 'hasta ' + Math.round(ct[0]).toLocaleString('es-CL') : i === 4 ? 'más de ' + Math.round(ct[3]).toLocaleString('es-CL') : Math.round(ct[i - 1]).toLocaleString('es-CL') + ' – ' + Math.round(ct[i]).toLocaleString('es-CL')}`).join('<br>');
     return div; };
   ley.addTo(CCMAP); CC.ct = ct;
@@ -517,7 +591,7 @@ function coreCom() {
 }
 function ccPinta() {
   const d = ccD(), a = CC.anio, ct = CC.ct;
-  const col = v => v > 0 ? CCRAMPA[ct.filter(t => v >= t).length] : '#e8e4dc';
+  const col = v => v > 0 ? CCRAMPA[ct.filter(t => v >= t).length] : '#4a4f57';
   document.querySelector('#corecom .mono').textContent = a;
   const cob = g => { const x = d.gore[g] && d.gore[g][a]; return x && x[0] ? Math.round(100 * x[1] / x[0]) : null; };
   const avisoCob = ['08', '16'].filter(g => !(g === '16' && a <= 2018)).map(g => `CORE ${g === '08' ? 'Biobío' : 'Ñuble'}: ${cob(g) ?? '—'} % de lo aprobado es comunal`).join(' · ');

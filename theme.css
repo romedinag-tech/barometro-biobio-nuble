@@ -242,3 +242,9 @@ html.confoto #nav{color:#14202c;background:#ffffff}
 #nav .vbtn.on{text-decoration-color:var(--acc)}
 #nav .vbtn .nico{font-size:15px;line-height:1}
 @media (max-width:760px){:root{--nav-h:100px}#nav .navscroll{justify-content:flex-start;width:100%}#nav .navder{top:8px;right:10px}#nav .chip{display:none}}
+.seg-x{border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:9px;padding:6px 12px;font:500 13px var(--font-ui);cursor:pointer;margin-left:12px}
+/* revisión geovisual: acento dorado en modo foto (el naranja se confundía con Ñuble) y rótulos de comunidades */
+html.confoto{--acc:#e8c468}
+.rotulo-com span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 12px var(--font-ui);color:#fff;
+  text-shadow:0 0 3px #000,0 0 6px #000;letter-spacing:.02em;pointer-events:none}
+.rotulo-com{background:none;border:0}
