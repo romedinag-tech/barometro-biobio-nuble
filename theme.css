@@ -266,3 +266,9 @@ html.confoto{--acc:#e8c468}
   .minis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .map{height:380px}
 }
+/* cronología de puestos: al pasar sobre un rubro se apagan los demás; clic lo deja marcado */
+svg.bump g.bs{transition:opacity .15s}
+svg.bump:hover g.bs,svg.bump.confijo g.bs{opacity:.16}
+svg.bump g.bs:hover,svg.bump.confijo g.bs.fijo,svg.bump.confijo g.bs:hover{opacity:1}
+svg.bump{cursor:pointer}
+@media (max-width:640px){.desliza svg.bump{min-width:900px}}

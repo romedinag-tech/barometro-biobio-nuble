@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 31;
+const V = 32;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -221,6 +221,7 @@ function vistaHTML(id, v, k) {
   else if (v.tipo === 'kpi') cuerpo = kpiHTML(v);
   else if (v.tipo === 'barras_comunas') cuerpo = barrasComunasHTML(v, dom);
   else if (v.tipo === 'ic') cuerpo = icSVG(v);
+  else if (v.tipo === 'bump') cuerpo = `<div class="desliza">${bumpSVG(v)}</div><p class="help">Pase el mouse (o toque) sobre un rubro para seguir su recorrido; clic para dejarlo marcado.${MOVIL() ? ' Deslice hacia el lado para ver todos los años.' : ''}</p>`;
   else if (v.tipo === 'mapa') { const cs = Object.keys(v.cortes);
     cuerpo = `${cs.length > 1 ? `<div class="seg" data-mapa="${dom}" style="margin-bottom:8px">${cs.map((c, i) => `<button data-k="${c}" class="${i === cs.length - 1 ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="${dom}" class="map" style="height:420px"></div>`;
@@ -286,6 +287,34 @@ function icSVG(v) {
   const ley = v.leyenda ? `<div class="help" style="margin-top:4px">${Object.entries(v.leyenda).map(([k, t]) => `<span style="color:${COLK[k] || COL(k)}">●</span> ${t}`).join(' · ')} · línea: intervalo de 95 %</div>` : '';
   return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}">${g}</svg>${ley}`;
 }
+/* Cronología de puestos (bump chart): cada rubro es una línea que sube o baja de puesto año a año */
+const PAL_BUMP = ['#e8c468', '#6cb6ea', '#ff8a6a', '#7ad151', '#c39bea', '#22a884', '#f28e2b', '#ff9da7', '#9c755f', '#bab0ac',
+  '#59a14f', '#edc948', '#76b7b2', '#e15759'];
+function bumpSVG(v) {
+  const A = v.anios, top = v.top || 12, LAB = 190, RAB = 250, W = 1100, T = 30, row = 30, H = T + top * row + 18;
+  const sx = i => LAB + (W - LAB - RAB) * i / (A.length - 1), sy = k => T + (k - 0.5) * row;
+  const ink = cssv('--ink'), mute = cssv('--mute'), line = cssv('--line');
+  // color estable: por orden del primer año
+  const orden = [...v.series].sort((a, b) => (a.puesto[0] ?? 99) - (b.puesto[0] ?? 99));
+  const colDe = new Map(orden.map((s_, i) => [s_.nombre, PAL_BUMP[i % PAL_BUMP.length]]));
+  let g = A.map((a, i) => (i % (MOVIL() ? 4 : 2) === 0 || i === A.length - 1) ? `<text x="${sx(i)}" y="${T - 12}" text-anchor="middle" fill="${mute}" font-size="11">${a}</text>` : '').join('');
+  for (let k = 1; k <= top; k++) g += `<line x1="${LAB - 8}" x2="${W - RAB + 8}" y1="${sy(k)}" y2="${sy(k)}" stroke="${line}" stroke-dasharray="2 4"/>`;
+  g += v.series.map(s_ => { const c = colDe.get(s_.nombre), segs = []; let cur = [];
+    s_.puesto.forEach((k, i) => { if (k != null && k <= top) cur.push([sx(i), sy(k), i]); else if (cur.length) { segs.push(cur); cur = []; } });
+    if (cur.length) segs.push(cur);
+    const pts = segs.flat(), i0 = s_.puesto.findIndex(k => k != null && k <= top), iN = A.length - 1, kN = s_.puesto[iN];
+    const tip = i => `${s_.nombre} · ${A[i]}: puesto ${s_.puesto[i]} (${f(s_.pct[i], 'dec1')} %)`;
+    return `<g class="bs" data-s="${s_.nombre}">
+      ${segs.map(sg => `<polyline points="${sg.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="${c}" stroke-width="3.2" stroke-linejoin="round"/>`).join('')}
+      ${pts.map(([x, y, i]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${c}" stroke="${cssv('--card') || '#000'}" stroke-width="1"><title>${tip(i)}</title></circle>`).join('')}
+      ${i0 === 0 ? `<text x="${LAB - 14}" y="${sy(s_.puesto[0]) + 4}" text-anchor="end" fill="${c}" font-size="11.5" font-weight="600">${s_.nombre} ${s_.puesto[0]}</text>` : ''}
+      ${kN != null && kN <= top ? `<text x="${W - RAB + 14}" y="${sy(kN) + 4}" fill="${c}" font-size="11.5" font-weight="600">${kN} ${ico(s_.nombre)} ${s_.nombre} <tspan fill="${mute}" font-weight="400">${f(s_.pct[iN], 'dec1')} %</tspan></text>` : ''}
+    </g>`; }).join('');
+  return `<svg class="graf bump" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}" style="max-width:none">${g}</svg>`;
+}
+document.addEventListener('click', ev => { const g = ev.target.closest && ev.target.closest('svg.bump g.bs'); if (!g) return;
+  ev.stopPropagation(); const svg = g.closest('svg'); const ya = g.classList.contains('fijo');
+  svg.querySelectorAll('g.bs').forEach(x => x.classList.remove('fijo')); svg.classList.toggle('confijo', !ya); if (!ya) g.classList.add('fijo'); }, true);
 function kpiHTML(v) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
     <div class="kpi ${t.clave === '08' || t.clave === '16' ? 'r' + t.clave : ''}"><div class="lab">${conIco(t.lab)}</div>
