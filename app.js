@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 38;
+const V = 39;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -408,7 +408,7 @@ function rankingHTML(v) {
 function serieSVG(v) {
   const FIJO = ['08', '16', 'BB', 'CL']; let kx = 0;           // claves sin color propio: paleta en orden, sin repetir dentro del gráfico
   const CS = Object.fromEntries(v.series.map(s => [s.clave, FIJO.includes(s.clave) ? COL(s.clave) : PAL_EXTRA[kx++ % PAL_EXTRA.length]]));
-  const colS = s => CS[s.clave];
+  const colS = s => s.colorDe ? COL(s.colorDe) : CS[s.clave];
   const W = ANCHO(620), H = MOVIL() ? 230 : 250, L = MOVIL() ? 46 : 56, R = 12, T = 12, B = 28;
   const pts = v.series.flatMap(s => s.puntos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
@@ -430,7 +430,7 @@ function serieSVG(v) {
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${Math.abs(t) < st / 1e6 && y0 < 0 ? mute : line}" stroke-width="${Math.abs(t) < st / 1e6 && y0 < 0 ? 1.5 : 1}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, tf)}</text>`).join('')}
     ${anios.map(x => `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5">${x}</text>`).join('')}
     ${corte}
-    ${v.series.map(s => `<polyline fill="none" stroke="${colS(s)}" stroke-width="2.4" points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
+    ${v.series.map(s => `<polyline fill="none" stroke="${colS(s)}" stroke-width="${s.guion ? 1.6 : 2.4}" ${s.guion ? 'stroke-dasharray="5 4"' : ''} points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
       ${s.puntos.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="${colS(s)}"><title>${s.nombre} ${p[0]}: ${f(p[1], v.fmt)}</title></circle>`).join('')}`).join('')}
   </svg><div class="help" style="margin-top:4px">${v.series.map(s => { const u = s.puntos[s.puntos.length - 1];
     return `<span style="color:${colS(s)}">●</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
