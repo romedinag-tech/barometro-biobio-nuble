@@ -163,19 +163,23 @@ ul.pend{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
 .phead{justify-content:center;text-align:center}
 .ptexto{margin-left:auto;margin-right:auto}
 h3.acto{justify-content:center;text-align:center}
-/* Foto de fondo por capítulo, con velo; los bloques de texto quedan en blanco encima */
+/* Foto de fondo por capítulo (v17b, 2026-12-09): la foto manda. Sin bloques blancos: el texto va claro sobre un velo
+   suave y las tarjetas son vidrio oscuro translúcido. Paso siguiente: equilibrar el contraste. */
 #fondo-cap{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;display:none}
-#fondo-cap::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,18,26,.50),rgba(12,18,26,.68))}
+#fondo-cap::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,12,18,.30),rgba(8,12,18,.50))}
 body.confoto #fondo-cap{display:block}
-body.confoto .view,body.confoto footer,body.confoto #nav{position:relative;z-index:1}
+body.confoto .view,body.confoto footer{position:relative;z-index:1}
 body.confoto #nav{position:sticky;z-index:1000}
-body.confoto footer{background:var(--card);margin-top:0}
-body.confoto .wrap>.vhead,body.confoto .wrap>.paso,body.confoto .wrap>details.mas,body.confoto .wrap>h3,
-body.confoto .wrap>h4,body.confoto .wrap>.grid,body.confoto .wrap>.card:not(.lisa){
-  background:color-mix(in srgb,var(--card) 96%,transparent);border-radius:16px;padding:20px 24px;margin-bottom:18px;
-  box-shadow:0 6px 24px rgba(0,0,0,.22);border:0}
-body.confoto .wrap>.mensaje{box-shadow:0 6px 24px rgba(0,0,0,.22)}
-body.confoto .wrap>.vhead h2{margin-top:2px}
+/* en modo foto la paleta es la del tema oscuro, con tarjetas translúcidas (los gráficos leen estos colores al dibujar) */
+html.confoto{--ink:#f4f6f9;--mute:#d3dae3;--line:rgba(255,255,255,.20);--card:rgba(12,17,24,.42);
+  --acc:#ff9a5c;--r08:#6cb6ea;--r16:#ff8a6a;--bg:rgba(255,255,255,.10)}
+html.confoto #nav{--card:#ffffff;--ink:#14202c;--mute:#5b6878;--line:#e2e7ee;--bg:#f6f7f9;--acc:#b5562a}
+html.confoto body{background:#0c1016;color:var(--ink)}
+html.confoto .card,html.confoto .kpi,html.confoto .concl,html.confoto .icard,html.confoto .mensaje,html.confoto details.mas{
+  background:var(--card);border:1px solid var(--line);box-shadow:none;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+html.confoto .vhead h2,html.confoto .phead h3,html.confoto h3.acto,html.confoto .mensaje,html.confoto .ptexto,html.confoto .capnum,
+html.confoto .vhead p{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+html.confoto footer{background:#0c1016;color:#cfd6df}
 #fotocred-cap{display:none;position:relative;z-index:1;text-align:center;font-size:11px;color:rgba(255,255,255,.8);padding:0 18px 18px}
 body.confoto #fotocred-cap{display:block}
 #fotocred-cap a{color:#ffd2b3}
@@ -200,3 +204,10 @@ svg.graf [data-tip]:hover{opacity:.8}
 @media (max-width:760px){#metodo .card{overflow-x:auto}#metodo table.t{font-size:12px}}
 /* un gráfico solo en una tarjeta ancha no se estira más allá de su tamaño de diseño */
 svg.graf{max-width:860px;display:block;margin-left:auto;margin-right:auto}
+html.confoto #lupa .lcaja,html.confoto #gtip{background:#151c26}
+html.confoto #lupa .lbtns button{background:#202a36}
+html.confoto .leaflet-container .legend{background:#151c26;color:#f4f6f9}
+html.confoto #nav{color:#14202c;background:#ffffff}
+/* mismos márgenes para todo: el mensaje y el texto de cada paso ocupan el ancho de las tarjetas y gráficos */
+.wrap .mensaje{max-width:none;margin:0 0 26px}
+.wrap .ptexto{max-width:none;margin:0 0 12px}

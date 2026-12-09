@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 17;
+const V = 18;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -528,7 +528,7 @@ const FOTO_DE = {panorama: FOTOS[2], territorio: FOTOS_EXTRA.caracol, economia: 
   coberturas: FOTOS[1], inversion: FOTOS_EXTRA.chacabuco, metodo: FOTOS_EXTRA.nevados};
 function fondoCapitulo(v) {
   const f = FOTO_DE[v], el = $('#fondo-cap'), cr = $('#fotocred-cap');
-  document.body.classList.toggle('confoto', !!f);
+  document.body.classList.toggle('confoto', !!f); document.documentElement.classList.toggle('confoto', !!f);
   if (!f) return;
   el.style.backgroundImage = `url('${f.src}')`;
   cr.innerHTML = `Fondo: ${f.lugar} · foto: <a href="${f.pag}" target="_blank" rel="noopener">${f.autor}</a>, <a href="${f.licUrl}" target="_blank" rel="noopener">${f.lic}</a>, vía Wikimedia Commons (con velo)`;
@@ -578,7 +578,8 @@ const escX = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace
 /* compone un SVG autónomo: título, unidad, el gráfico, la leyenda y la fuente, sobre el fondo de la tarjeta */
 function svgCompuesto(svg) {
   const vb = (svg.getAttribute('viewBox') || '0 0 640 300').split(/\s+/).map(Number), W = Math.max(vb[2], 560), P = 18;
-  const ink = cssv('--ink'), mute = cssv('--mute'), fondo = cssv('--card') || '#fff', cpl = Math.floor((W - 2 * P) / 6.4);
+  const ink = cssv('--ink'), mute = cssv('--mute'), cpl = Math.floor((W - 2 * P) / 6.4);
+  const fondo = document.documentElement.classList.contains('confoto') ? '#151c26' : (cssv('--card') || '#fff');   // sobre foto, el gráfico se dibujó en claro: se baja con fondo oscuro
   const card = svg.closest('.card'), tit = tituloDe(svg), uni = unidadDe(svg), ley = leyendaDe(svg);
   const fuente = (card && card.querySelector('.figfoot')) ? card.querySelector('.figfoot').textContent.replace(/\s+/g, ' ').trim() : '';
   let y = P + 18, partes = [`<text x="${P}" y="${y}" font-size="16" font-weight="600" fill="${ink}">${escX(tit)}</text>`];
