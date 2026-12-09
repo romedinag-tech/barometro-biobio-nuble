@@ -272,3 +272,20 @@ svg.bump:hover g.bs,svg.bump.confijo g.bs{opacity:.16}
 svg.bump g.bs:hover,svg.bump.confijo g.bs.fijo,svg.bump.confijo g.bs:hover{opacity:1}
 svg.bump{cursor:pointer}
 @media (max-width:640px){.desliza svg.bump{min-width:900px}}
+/* carrera de barras: filas absolutas que se mueven con transform */
+.carrera{position:relative;margin:6px 0 4px;overflow:hidden}
+.cfila{position:absolute;left:0;right:0;top:0;height:28px;display:grid;grid-template-columns:24px 30px minmax(110px,190px) 1fr;align-items:center;gap:8px;
+  transition:transform .9s cubic-bezier(.4,0,.2,1),opacity .6s}
+.cpos{font:600 13px var(--font-data);color:var(--mute);text-align:right}
+.cnom{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbar{position:relative;height:20px;display:flex;align-items:center}
+.cbar i{display:block;height:100%;background:var(--c);border-radius:4px;transition:width .9s cubic-bezier(.4,0,.2,1);min-width:2px}
+.cval{margin-left:8px;font:600 12px var(--font-data);white-space:nowrap}
+.canio{position:absolute;right:10px;bottom:4px;font:700 46px var(--font-data);color:var(--ink);opacity:.22;pointer-events:none}
+.cctrl{align-items:center;gap:10px;margin-top:6px}
+.cslider{flex:1;min-width:160px;accent-color:var(--acc)}
+.cyear{font-size:18px;font-weight:600;min-width:48px}
+@media (max-width:640px){.cfila{grid-template-columns:22px 28px 130px 1fr}.cnom{font-size:12px}.canio{font-size:34px}}
+.cdel{font:600 11.5px var(--font-data);color:var(--mute);text-align:center}.cdel.sube{color:#7ad151}.cdel.baja{color:#ff8a6a}
+.carrera .cfila .cbar i{opacity:.95}
+.canio{font-size:38px}

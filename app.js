@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 32;
+const V = 35;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -221,7 +221,8 @@ function vistaHTML(id, v, k) {
   else if (v.tipo === 'kpi') cuerpo = kpiHTML(v);
   else if (v.tipo === 'barras_comunas') cuerpo = barrasComunasHTML(v, dom);
   else if (v.tipo === 'ic') cuerpo = icSVG(v);
-  else if (v.tipo === 'bump') cuerpo = `<div class="desliza">${bumpSVG(v)}</div><p class="help">Pase el mouse (o toque) sobre un rubro para seguir su recorrido; clic para dejarlo marcado.${MOVIL() ? ' Deslice hacia el lado para ver todos los años.' : ''}</p>`;
+  else if (v.tipo === 'bump') cuerpo = `<div class="desliza">${bumpSVG(v)}</div>`;
+  else if (v.tipo === 'carrera') cuerpo = carreraHTML(v, dom);
   else if (v.tipo === 'mapa') { const cs = Object.keys(v.cortes);
     cuerpo = `${cs.length > 1 ? `<div class="seg" data-mapa="${dom}" style="margin-bottom:8px">${cs.map((c, i) => `<button data-k="${c}" class="${i === cs.length - 1 ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="${dom}" class="map" style="height:420px"></div>`;
@@ -315,6 +316,61 @@ function bumpSVG(v) {
 document.addEventListener('click', ev => { const g = ev.target.closest && ev.target.closest('svg.bump g.bs'); if (!g) return;
   ev.stopPropagation(); const svg = g.closest('svg'); const ya = g.classList.contains('fijo');
   svg.querySelectorAll('g.bs').forEach(x => x.classList.remove('fijo')); svg.classList.toggle('confijo', !ya); if (!ya) g.classList.add('fijo'); }, true);
+/* Carrera de barras (pedido de Rodrigo, 2026-12-09): los rubros ordenados de mayor a menor en cada año; al mover la
+   barra de años o pulsar «Reproducir» las filas se intercambian de lugar con una transición. */
+const CAR = {};
+const COLOR_RUBRO = {'Agricultura y silvicultura': '#e8c468', 'Comercio': '#6cb6ea', 'Industria': '#ff8a6a', 'Construcción': '#7ad151',
+  'Enseñanza': '#c39bea', 'Servicios administrativos': '#22a884', 'Transporte': '#b07aa1', 'Salud': '#ff9da7', 'Otros servicios': '#f28e2b',
+  'Administración pública': '#bab0ac', 'Alojamiento y comidas': '#59a14f', 'Profesionales y técnicas': '#edc948', 'Inmobiliarias': '#76b7b2',
+  'Finanzas y seguros': '#e15759', 'Información y comunic.': '#4e79a7', 'Electricidad y gas': '#f1ce63', 'Agua y desechos': '#86bcb6',
+  'Minería': '#9c755f', 'Artes y recreación': '#d37295', 'Hogares empleadores': '#a0cbe8', 'Org. extraterritoriales': '#8cd17d'};
+function carreraHTML(v, dom) {
+  const A = v.anios, top = v.top || 12, RH = 32;
+  // mismo aspecto que el ranking: barra en el color de la región; sólo se mueven las filas
+  const colR = cssv(v.clave === '08' ? '--r08' : '--r16'), col = new Map(v.series.map(s_ => [s_.nombre, colR]));
+  const max = Math.max(...v.series.flatMap(s_ => s_.pct.filter(x => x != null)));
+  CAR[dom] = {v, i: A.length - 1, play: null, max, RH, top};
+  setTimeout(() => carreraPinta(dom), 0);
+  return `<div class="carrera" id="car_${dom}" style="height:${top * RH + 6}px">${v.series.map((s_, j) => `
+      <div class="cfila" data-j="${j}" style="--c:${col.get(s_.nombre)}">
+        <span class="cpos"></span><span class="cdel"></span><span class="cnom">${ico(s_.nombre)} ${s_.nombre}</span>
+        <span class="cbar"><i></i><b class="cval"></b></span></div>`).join('')}
+      <div class="canio"></div></div>
+    <div class="ctrls cctrl"><button class="seg-x cplay" data-dom="${dom}">▶ Reproducir</button>
+      <input type="range" class="cslider" data-dom="${dom}" min="0" max="${A.length - 1}" value="${A.length - 1}">
+      <span class="mono cyear">${A[A.length - 1]}</span></div>`;
+}
+function carreraPinta(dom) {
+  const C = CAR[dom], el = document.getElementById('car_' + dom); if (!el) return;
+  const {v, i, max, RH, top} = C, A = v.anios;
+  const rk = v.series.map((s_, j) => [j, s_.pct[i] ?? -1]).sort((a, b) => b[1] - a[1]);
+  const pos = new Map(rk.map(([j], k) => [j, k]));
+  const ant = i > 0 ? new Map(v.series.map((s_, j) => [j, s_.pct[i - 1] ?? -1]).sort((a, b) => b[1] - a[1]).map(([j], k) => [j, k])) : null;
+  el.querySelectorAll('.cfila').forEach(r_ => { const j = +r_.dataset.j, k = pos.get(j), s_ = v.series[j], val = s_.pct[i];
+    r_.style.transform = `translateY(${k * RH}px)`; r_.style.opacity = k < top ? 1 : 0;
+    r_.querySelector('.cpos').textContent = k + 1;
+    const dl = r_.querySelector('.cdel'), dk = ant ? ant.get(j) - k : 0;   // puestos que sube (+) o baja (−) respecto del año anterior
+    dl.textContent = !ant ? '' : dk > 0 ? `▲${dk}` : dk < 0 ? `▼${-dk}` : '='; dl.className = 'cdel ' + (dk > 0 ? 'sube' : dk < 0 ? 'baja' : '');
+    r_.querySelector('.cbar i').style.width = `${val ? 100 * val / max : 0}%`;
+    r_.querySelector('.cval').textContent = val != null ? f(val, 'dec1') + ' %' : 's/d';
+    r_.title = `${s_.nombre} · ${A[i]}: puesto ${k + 1}, ${val != null ? f(val, 'dec1') + ' %' : 's/d'} de los trabajadores dependientes`; });
+  el.querySelector('.canio').textContent = A[i];
+  const box = el.parentElement; box.querySelector(`.cslider[data-dom="${dom}"]`).value = i;
+  box.querySelector('.cyear').textContent = A[i];
+}
+const carrerasVivas = () => Object.keys(CAR).filter(d => document.getElementById('car_' + d));
+document.addEventListener('input', ev => { const sl = ev.target.closest && ev.target.closest('.cslider'); if (!sl) return;
+  carrerasVivas().forEach(d => { CAR[d].i = Math.min(+sl.value, CAR[d].v.anios.length - 1); carreraPinta(d); }); });
+document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.cplay'); if (!b) return;
+  // reproduce todas las carreras de la página a la vez (Ñuble y Biobío avanzan juntas)
+  const doms = carrerasVivas(), C0 = CAR[b.dataset.dom], btns = () => document.querySelectorAll('.cplay');
+  if (C0.play) { clearInterval(C0.play); doms.forEach(d => CAR[d].play = null); btns().forEach(x => x.textContent = '▶ Reproducir'); return; }
+  if (C0.i >= C0.v.anios.length - 1) doms.forEach(d => CAR[d].i = 0);
+  doms.forEach(carreraPinta); btns().forEach(x => x.textContent = '❚❚ Pausa');
+  const t = setInterval(() => { const vivas = carrerasVivas(); if (!vivas.length) { clearInterval(t); return; }
+    vivas.forEach(d => { CAR[d].i = Math.min(CAR[d].i + 1, CAR[d].v.anios.length - 1); carreraPinta(d); });
+    if (vivas.every(d => CAR[d].i >= CAR[d].v.anios.length - 1)) { clearInterval(t); vivas.forEach(d => CAR[d].play = null); btns().forEach(x => x.textContent = '▶ Reproducir'); } }, 1200);
+  doms.forEach(d => CAR[d].play = t); });
 function kpiHTML(v) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
     <div class="kpi ${t.clave === '08' || t.clave === '16' ? 'r' + t.clave : ''}"><div class="lab">${conIco(t.lab)}</div>
