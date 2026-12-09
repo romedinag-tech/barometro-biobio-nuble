@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 16;
+const V = 17;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -71,11 +71,11 @@ function nav(v) {
 }
 
 function cabeza(id) {
-  const m = E.modulos.find(x => x.id === id), num = (m.nombre.match(/^(\d+) · /) || [])[1];
+  const m = E.modulos.find(x => x.id === id), num = m.capitulo;   // número del capítulo en el documento (ESTRUCTURA.md)
   return `<div class="vhead">${num ? `<div class="capnum">Capítulo ${num}</div>` : ''}<h2>${T(m.titulo || m.nombre)}</h2><p class="pregunta">${m.pregunta}</p></div>`;
 }
-const capRot = id => { const m = E.modulos.find(x => x.id === id), n = (m.nombre.match(/^(\d+) · (.*)$/) || []);
-  return n.length ? `Capítulo ${n[1]} · ${n[2]}` : m.nombre; };
+const capRot = id => { const m = E.modulos.find(x => x.id === id);
+  return m.capitulo ? `Capítulo ${m.capitulo} · ${m.nombre}` : m.nombre; };
 
 function fichas(id, filtro = () => true) {
   const m = E.modulos.find(x => x.id === id);

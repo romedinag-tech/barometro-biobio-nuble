@@ -198,3 +198,5 @@ svg.graf [data-tip]:hover{opacity:.8}
 .seg{flex-wrap:wrap}
 .grid>*{min-width:0}
 @media (max-width:760px){#metodo .card{overflow-x:auto}#metodo table.t{font-size:12px}}
+/* un gráfico solo en una tarjeta ancha no se estira más allá de su tamaño de diseño */
+svg.graf{max-width:860px;display:block;margin-left:auto;margin-right:auto}
