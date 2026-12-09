@@ -229,3 +229,16 @@ html.confoto #nav{color:#14202c;background:#ffffff}
 #portada .pcard:focus-visible{outline:2px solid #ffb27f;outline-offset:2px}
 #portada a.pcard{display:block;color:#fff;text-decoration:none}
 #portada .pcard .pico{display:block;font-size:22px;line-height:1;margin-bottom:8px}
+/* Barra superior en dos filas (2026-12-09): el título centrado arriba; debajo, centrados, los enlaces a cada capítulo,
+   con ícono y subrayado al pasar para que se lean como enlaces. Tema y versión, a la derecha de la primera fila. */
+:root{--nav-h:96px}
+#nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:var(--nav-h);padding:8px 18px 6px;position:sticky}
+#nav .brand{margin:0;font-size:21px}
+#nav .navscroll{max-width:100%;justify-content:center}
+#nav .navder{position:absolute;right:18px;top:10px}
+#nav .vbtn{color:var(--ink);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;text-decoration-thickness:2px;
+  display:inline-flex;align-items:center;gap:5px;transition:text-decoration-color .15s,background .15s}
+#nav .vbtn:hover{text-decoration-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#nav .vbtn.on{text-decoration-color:var(--acc)}
+#nav .vbtn .nico{font-size:15px;line-height:1}
+@media (max-width:760px){:root{--nav-h:100px}#nav .navscroll{justify-content:flex-start;width:100%}#nav .navder{top:8px;right:10px}#nav .chip{display:none}}

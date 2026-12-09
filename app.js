@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 23;
+const V = 26;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -20,7 +20,7 @@ async function carga(f) { const r = await fetch(`data/${f}?v=${V}`); if (!r.ok) 
   GEO.features.forEach(f => { NOM[f.properties.cut] = f.properties.nombre; CEN[f.properties.cut] = [f.properties.lat, f.properties.lon]; });
   $('#ver').textContent = `datos al ${VIN.generado}`;
   // Navegación desde la arquitectura
-  $('#navbtns').innerHTML = E.modulos.map(m => `<button class="vbtn" data-v="${m.id}">${m.nombre}</button>`).join('');
+  $('#navbtns').innerHTML = E.modulos.map(m => `<button class="vbtn" data-v="${m.id}" title="Ir a ${m.titulo}"><span class="nico" aria-hidden="true">${ICO_CAP[m.id] || ''}</span>${m.nombre}</button>`).join('');
   $('#navbtns').onclick = e => { const b = e.target.closest('[data-v]'); if (b) nav(b.dataset.v); };
   $('#pcards').innerHTML = E.modulos.filter(m => m.id !== 'metodo').map(m => `<a class="pcard" href="#${m.id}" role="link"><span class="pico" aria-hidden="true">${ICO_CAP[m.id] || ''}</span><b>${m.nombre}</b><small>${T(m.titulo)}</small><span class="ver">Ver capítulo →</span></a>`).join('');
   portadaFacts();
@@ -163,7 +163,10 @@ function antesDespues() {
 }
 
 /* ---------- Vistas de datos genéricas (data/indicadores.json, hecho por motor/construye_indicadores.py) ---------- */
-const COL = k => ({'08': cssv('--r08'), '16': cssv('--r16'), BB: cssv('--acc'), CL: cssv('--mute')})[k] || cssv('--mute');
+/* colores: regiones y totales fijos; cualquier otra serie (productos, medidas) toma un color de una paleta estable por clave */
+const PAL_EXTRA = ['#e0a33a', '#5fb98a', '#9b7fd6', '#d9663f', '#3ea3c4', '#c4588f', '#8a9a3a'];
+const COL = k => ({'08': cssv('--r08'), '16': cssv('--r16'), BB: cssv('--acc'), CL: cssv('--mute')})[k]
+  || PAL_EXTRA[[...String(k)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PAL_EXTRA.length];
 function f(v, t) {
   if (v == null || Number.isNaN(v)) return 's/d';
   const o = d => ({minimumFractionDigits: d, maximumFractionDigits: d});
@@ -286,6 +289,9 @@ function rankingHTML(v) {
     ${v.items.some(x => x[1] < 0) ? '<p class="help" style="margin-top:4px">Barras rayadas en gris: valores negativos.</p>' : ''}`;
 }
 function serieSVG(v) {
+  const FIJO = ['08', '16', 'BB', 'CL']; let kx = 0;           // claves sin color propio: paleta en orden, sin repetir dentro del gráfico
+  const CS = Object.fromEntries(v.series.map(s => [s.clave, FIJO.includes(s.clave) ? COL(s.clave) : PAL_EXTRA[kx++ % PAL_EXTRA.length]]));
+  const colS = s => CS[s.clave];
   const W = 620, H = 250, L = 56, R = 16, T = 12, B = 28;
   const pts = v.series.flatMap(s => s.puntos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys) * 1.08;
@@ -301,10 +307,10 @@ function serieSVG(v) {
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" stroke="${line}"/><text x="${L - 6}" y="${sy(t) + 4}" text-anchor="end" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, tf)}</text>`).join('')}
     ${anios.map(x => `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5">${x}</text>`).join('')}
     ${corte}
-    ${v.series.map(s => `<polyline fill="none" stroke="${COL(s.clave)}" stroke-width="2.4" points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
-      ${s.puntos.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="${COL(s.clave)}"><title>${s.nombre} ${p[0]}: ${f(p[1], v.fmt)}</title></circle>`).join('')}`).join('')}
+    ${v.series.map(s => `<polyline fill="none" stroke="${colS(s)}" stroke-width="2.4" points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
+      ${s.puntos.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="${colS(s)}"><title>${s.nombre} ${p[0]}: ${f(p[1], v.fmt)}</title></circle>`).join('')}`).join('')}
   </svg><div class="help" style="margin-top:4px">${v.series.map(s => { const u = s.puntos[s.puntos.length - 1];
-    return `<span style="color:${COL(s.clave)}">●</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
+    return `<span style="color:${colS(s)}">●</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
 }
 const MAPAS = {};
 function montarVistas() {
