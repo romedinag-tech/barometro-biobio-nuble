@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 35;
+const V = 38;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -334,7 +334,7 @@ function carreraHTML(v, dom) {
   return `<div class="carrera" id="car_${dom}" style="height:${top * RH + 6}px">${v.series.map((s_, j) => `
       <div class="cfila" data-j="${j}" style="--c:${col.get(s_.nombre)}">
         <span class="cpos"></span><span class="cdel"></span><span class="cnom">${ico(s_.nombre)} ${s_.nombre}</span>
-        <span class="cbar"><i></i><b class="cval"></b></span></div>`).join('')}
+        <span class="cbar">${v.ref != null ? `<em class="cref" style="left:${100 * v.ref / max}%"></em>` : ''}<i></i><b class="cval"></b></span></div>`).join('')}
       <div class="canio"></div></div>
     <div class="ctrls cctrl"><button class="seg-x cplay" data-dom="${dom}">▶ Reproducir</button>
       <input type="range" class="cslider" data-dom="${dom}" min="0" max="${A.length - 1}" value="${A.length - 1}">
@@ -352,22 +352,27 @@ function carreraPinta(dom) {
     const dl = r_.querySelector('.cdel'), dk = ant ? ant.get(j) - k : 0;   // puestos que sube (+) o baja (−) respecto del año anterior
     dl.textContent = !ant ? '' : dk > 0 ? `▲${dk}` : dk < 0 ? `▼${-dk}` : '='; dl.className = 'cdel ' + (dk > 0 ? 'sube' : dk < 0 ? 'baja' : '');
     r_.querySelector('.cbar i').style.width = `${val ? 100 * val / max : 0}%`;
-    r_.querySelector('.cval').textContent = val != null ? f(val, 'dec1') + ' %' : 's/d';
-    r_.title = `${s_.nombre} · ${A[i]}: puesto ${k + 1}, ${val != null ? f(val, 'dec1') + ' %' : 's/d'} de los trabajadores dependientes`; });
+    const fv = val != null ? f(val, v.fmt || 'dec1') + (v.suf ?? ' %') : 's/d';
+    r_.querySelector('.cval').textContent = fv;
+    r_.title = `${s_.nombre} · ${A[i]}: puesto ${k + 1}, ${fv}`; });
   el.querySelector('.canio').textContent = A[i];
   const box = el.parentElement; box.querySelector(`.cslider[data-dom="${dom}"]`).value = i;
   box.querySelector('.cyear').textContent = A[i];
 }
-const carrerasVivas = () => Object.keys(CAR).filter(d => document.getElementById('car_' + d));
+/* sincronía: sólo entre las carreras del mismo paso (p. ej. Ñuble y Biobío del empleo), y por AÑO, no por posición */
+const carrerasVivas = (ref) => { const paso = ref && document.getElementById('car_' + ref)?.closest('.paso');
+  return Object.keys(CAR).filter(d => { const el = document.getElementById('car_' + d); return el && (!paso || paso.contains(el)); }); };
+const aIndice = (d, anio) => { const A = CAR[d].v.anios, k = A.indexOf(anio); return k >= 0 ? k : anio < A[0] ? 0 : A.length - 1; };
 document.addEventListener('input', ev => { const sl = ev.target.closest && ev.target.closest('.cslider'); if (!sl) return;
-  carrerasVivas().forEach(d => { CAR[d].i = Math.min(+sl.value, CAR[d].v.anios.length - 1); carreraPinta(d); }); });
+  const anio = CAR[sl.dataset.dom].v.anios[+sl.value];
+  carrerasVivas(sl.dataset.dom).forEach(d => { CAR[d].i = aIndice(d, anio); carreraPinta(d); }); });
 document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.cplay'); if (!b) return;
   // reproduce todas las carreras de la página a la vez (Ñuble y Biobío avanzan juntas)
-  const doms = carrerasVivas(), C0 = CAR[b.dataset.dom], btns = () => document.querySelectorAll('.cplay');
+  const doms = carrerasVivas(b.dataset.dom), C0 = CAR[b.dataset.dom], btns = () => doms.map(d => document.querySelector(`.cplay[data-dom="${d}"]`)).filter(Boolean);
   if (C0.play) { clearInterval(C0.play); doms.forEach(d => CAR[d].play = null); btns().forEach(x => x.textContent = '▶ Reproducir'); return; }
   if (C0.i >= C0.v.anios.length - 1) doms.forEach(d => CAR[d].i = 0);
   doms.forEach(carreraPinta); btns().forEach(x => x.textContent = '❚❚ Pausa');
-  const t = setInterval(() => { const vivas = carrerasVivas(); if (!vivas.length) { clearInterval(t); return; }
+  const t = setInterval(() => { const vivas = doms.filter(d => document.getElementById('car_' + d)); if (!vivas.length) { clearInterval(t); return; }
     vivas.forEach(d => { CAR[d].i = Math.min(CAR[d].i + 1, CAR[d].v.anios.length - 1); carreraPinta(d); });
     if (vivas.every(d => CAR[d].i >= CAR[d].v.anios.length - 1)) { clearInterval(t); vivas.forEach(d => CAR[d].play = null); btns().forEach(x => x.textContent = '▶ Reproducir'); } }, 1200);
   doms.forEach(d => CAR[d].play = t); });
