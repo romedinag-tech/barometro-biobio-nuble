@@ -211,3 +211,4 @@ html.confoto #nav{color:#14202c;background:#ffffff}
 /* mismos márgenes para todo: el mensaje y el texto de cada paso ocupan el ancho de las tarjetas y gráficos */
 .wrap .mensaje{max-width:none;margin:0 0 26px}
 .wrap .ptexto{max-width:none;margin:0 0 12px}
+.ico{margin-right:6px;font-size:1.05em;font-style:normal}

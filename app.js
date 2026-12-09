@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 18;
+const V = 19;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -108,7 +108,7 @@ function panorama() {
 function p1HTML() {
   return `<div class="grid g4">${['trabajo', 'escolar', 'universidad', 'migracion'].map(id => {
     const r = rel(id), c = ultimo(r), g = r.cortes[c].regiones;
-    return `<div class="kpi r16"><div class="lab">${r.nombre} · ${c} · Ñuble → Biobío</div><div class="val">${pct(g['16'].pct)}</div>
+    return `<div class="kpi r16"><div class="lab">${conIco(r.nombre)} · ${c} · Ñuble → Biobío</div><div class="val">${pct(g['16'].pct)}</div>
       <div class="sub">${fmt(g['16'].hacia_otra)} personas · al revés ${pct(g['08'].pct)}</div></div>`; }).join('')}</div>`;
 }
 /* P1BAR: las relaciones en una vara común */
@@ -132,7 +132,7 @@ function p1barHTML() {
 /* REL:<relación>: tarjetas de una relación en su último corte */
 function relHTML(id) {
   const r = rel(id), c = ultimo(r), d = r.cortes[c].regiones;
-  return `<div class="card"><h3>${r.nombre} · ${c}</h3><p class="help">${r.definicion}</p>
+  return `<div class="card"><h3>${conIco(r.nombre)} · ${c}</h3><p class="help">${r.definicion}</p>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${['16', '08'].map(x => `<div class="kpi r${x}">
       <div class="lab">${REG[x]} → ${REG[x === '16' ? '08' : '16']}</div><div class="val">${pct(d[x].pct)}</div>
       <div class="sub">${fmt(d[x].hacia_otra)} de ${fmt(d[x].universo)}</div></div>`).join('')}
@@ -176,6 +176,25 @@ function f(v, t) {
     default: return Math.round(v).toLocaleString('es-CL');
   }
 }
+
+/* Íconos de lectura rápida: por palabra clave del rótulo (rubros CIIU, actividades del Banco Central, relaciones e
+   indicadores). El primero que calza gana, así que lo específico va antes que lo general. */
+const ICONOS = [
+  [/agric|agropecuar|silvic|ganad|viñ|cosecha/i, '🌾'], [/pesca|acuicult/i, '🐟'], [/miner|cantera/i, '⛏️'],
+  [/industria|manufact|celulosa/i, '🏭'], [/electric|gas, vapor|generaci[oó]n el/i, '⚡'], [/agua|desecho|evacuaci/i, '💧'],
+  [/permiso|construcci|edificaci|superficie autorizada/i, '🏗️'], [/comercio|supermerc|ventas/i, '🛒'],
+  [/transporte|almacenam|peaje|vehic|autopista/i, '🚚'], [/alojamiento|restaurant|hotel|turis|pernocta|EMAT/i, '🛏️'],
+  [/informaci[oó]n y comunic|telecom/i, '📡'], [/financ|seguros|banc/i, '🏦'], [/inmobiliar|vivienda|hogares|hogar /i, '🏠'],
+  [/profesional|cient[ií]fic|t[eé]cnic/i, '🔬'], [/administrativ|de apoyo/i, '📋'], [/administraci[oó]n p[uú]blica|defensa|gobierno regional|GORE/i, '🏛️'],
+  [/universidad|educaci[oó]n superior|PAES|admisi[oó]n|matricul/i, '🎓'], [/enseñanza|escuela|escolar|colegio/i, '🏫'],
+  [/salud|hospital|atenci[oó]n de la salud|egreso/i, '🏥'], [/art[ií]stic|entretenim|recreativ/i, '🎭'],
+  [/servicios personales|otras actividades de servicio/i, '🧑‍🤝‍🧑'], [/migraci|residencia|saldo migrat/i, '🧳'],
+  [/trabajo|ocupad|ocupaci[oó]n|empleo|desocupa|trabajadores/i, '💼'], [/empresa/i, '🏢'],
+  [/export/i, '🚢'], [/consumo/i, '🛍️'], [/inversi[oó]n|FBCF|FNDR|aprobado|presupuest|ejecut|devengad|contrafactual|\$/i, '💰'],
+  [/PIB|producto|crecimiento|diversific|especializ/i, '📈'], [/poblaci[oó]n|habitantes|censo/i, '👥'],
+];
+const ico = s => { const t = String(s || ''); const m = ICONOS.find(([r]) => r.test(t)); return m ? m[1] : ''; };
+const conIco = s => { const i = ico(s); return i ? `<span class="ico" aria-hidden="true">${i}</span>${s}` : s; };
 let PEND = [];
 function vistasModulo(modId, soloIds) {
   const m = E.modulos.find(x => x.id === modId);
@@ -194,13 +213,13 @@ function vistaHTML(id, v, k) {
     cuerpo = `${cs.length > 1 ? `<div class="seg" data-mapa="${dom}" style="margin-bottom:8px">${cs.map((c, i) => `<button data-k="${c}" class="${i === cs.length - 1 ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="${dom}" class="map" style="height:420px"></div>`;
     PEND.push({dom, v, corte: cs[cs.length - 1]}); }
-  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${tit}</h3><span class="mono" style="color:var(--mute);font-size:11px">${id}</span></div>
+  return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>${conIco(tit)}</h3><span class="mono" style="color:var(--mute);font-size:11px">${id}</span></div>
     <p class="help">${v.unidad ? 'Unidad: ' + v.unidad : ''}</p>${cuerpo}
     <div class="figfoot">${v.fuente || ''}${v.nota ? '. ' + T(v.nota) : ''}</div></div>`;
 }
 function kpiHTML(v) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
-    <div class="kpi ${t.clave === '08' || t.clave === '16' ? 'r' + t.clave : ''}"><div class="lab">${t.lab}</div>
+    <div class="kpi ${t.clave === '08' || t.clave === '16' ? 'r' + t.clave : ''}"><div class="lab">${conIco(t.lab)}</div>
     <div class="val">${f(t.val, t.fmt)}</div><div class="sub">${t.sub || ''}</div></div>`).join('')}</div>`;
 }
 /* Ranking en SVG (antes tabla): así se amplía y se descarga como los demás gráficos.
@@ -215,11 +234,12 @@ function rankingHTML(v) {
   const max = Math.max(...v.items.map(x => Math.abs(x[1]))) || 1, W = 640, LAB = 300, VAL = 66, B0 = LAB + VAL + 8, BW = W - B0 - 6;
   const ink = cssv('--ink'), mute = cssv('--mute'), acc = cssv('--acc'), pid = 'rk' + (++RK);
   let y = 6;
-  const filas = v.items.map(([n, val, k]) => { const ls = partir(n, 44).slice(0, 3), h = Math.max(24, ls.length * 15 + 9), y0 = y; y += h;
+  const filas = v.items.map(([n, val, k]) => { const ls = partir(n, ico(n) ? 41 : 44).slice(0, 3), h = Math.max(24, ls.length * 15 + 9), y0 = y; y += h;
     const w = Math.max(1.5, BW * Math.abs(val) / max), cy = y0 + h / 2, neg = val < 0;
     return `${k === 'BB' ? `<rect x="0" y="${y0}" width="${W}" height="${h}" fill="${acc}" opacity=".09" rx="4"/>` : ''}
       <line x1="0" x2="${W}" y1="${y0 + h}" y2="${y0 + h}" stroke="${cssv('--line')}"/>
-      <text x="4" y="${cy - (ls.length - 1) * 7.5 + 4.5}" fill="${ink}" font-size="12.5">${ls.map((l, i) => `<tspan x="4" dy="${i ? 15 : 0}">${l}</tspan>`).join('')}</text>
+      ${ico(n) ? `<text x="4" y="${cy + 5}" font-size="14">${ico(n)}</text>` : ''}
+      <text x="${ico(n) ? 26 : 4}" y="${cy - (ls.length - 1) * 7.5 + 4.5}" fill="${ink}" font-size="12.5">${ls.map((l, i) => `<tspan x="${ico(n) ? 26 : 4}" dy="${i ? 15 : 0}">${l}</tspan>`).join('')}</text>
       <text x="${LAB + VAL}" y="${cy + 4.5}" text-anchor="end" fill="${ink}" font-size="12" font-family="IBM Plex Mono">${f(val, v.fmt)}</text>
       <rect x="${B0}" y="${cy - 6}" width="${w}" height="12" rx="3" fill="${neg ? `url(#${pid})` : COL(k)}" ${neg ? `stroke="${mute}"` : ''}><title>${n}: ${f(val, v.fmt)}</title></rect>`; }).join('');
   return `<svg class="graf" viewBox="0 0 ${W} ${y + 4}" width="100%" role="img" aria-label="${v.titulo || 'ranking'}">
