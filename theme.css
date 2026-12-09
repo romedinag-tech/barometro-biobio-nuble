@@ -248,3 +248,7 @@ html.confoto{--acc:#e8c468}
 .rotulo-com span{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:700 12px var(--font-ui);color:#fff;
   text-shadow:0 0 3px #000,0 0 6px #000;letter-spacing:.02em;pointer-events:none}
 .rotulo-com{background:none;border:0}
+.minis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.mini{border:1px solid var(--line);background:transparent;border-radius:8px;padding:4px;cursor:pointer;color:var(--ink)}
+.mini span{display:block;font:500 11px var(--font-ui);margin-top:2px;text-align:center}
+.mini.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}

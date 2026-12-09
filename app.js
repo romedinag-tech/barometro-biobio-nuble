@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 29;
+const V = 30;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -114,13 +114,15 @@ function p1HTML() {
 /* P1BAR: las relaciones en una vara común */
 function p1barHTML() {
   const filas = VIN.relaciones.flatMap(r => Object.keys(r.cortes).sort().map(c => ({r, c, g: r.cortes[c].regiones})));
-  const max = Math.max(...filas.map(f => Math.max(f.g['16'].pct, f.g['08'].pct)));
-  const W = 640, row = 34, lab = 190, H = filas.length * row + 30, sx = v => lab + (W - lab - 70) * v / max;
+  // escala logarítmica (revisión geovisual M7): la universidad (37 %) ya no aplasta a trabajo y escuela (0,6–1,9 %)
+  const W = 640, row = 34, lab = 190, H = filas.length * row + 44, L0 = -1, L1 = 2;
+  const sx = v => lab + (W - lab - 70) * (Math.log10(Math.max(v, 0.1)) - L0) / (L1 - L0);
   const c08 = cssv('--r08'), c16 = cssv('--r16'), ink = cssv('--ink'), mute = cssv('--mute');
   return `<div class="card"><h3>Cuánto de cada región se vincula con la otra</h3>
     <p class="help"><span style="color:var(--r16)">■</span> Ñuble hacia el Biobío · <span style="color:var(--r08)">■</span> Biobío hacia Ñuble.
-    Cada relación tiene su universo (ver Método): no se suman entre sí.</p>
+    Cada relación tiene su universo (ver Método): no se suman entre sí. Escala logarítmica: cada marca es diez veces la anterior.</p>
     <svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vínculo entre regiones por relación">
+    ${[0.1, 1, 10, 100].map(t => `<line x1="${sx(t)}" x2="${sx(t)}" y1="12" y2="${H - 22}" stroke="${cssv('--line')}"/><text x="${sx(t)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${t.toLocaleString('es-CL')} %</text>`).join('')}
     ${filas.map((f, i) => { const y = 20 + i * row; return `
       <text x="0" y="${y + 13}" fill="${ink}" font-size="13">${f.r.nombre} <tspan fill="${mute}">${f.c}</tspan></text>
       <rect x="${lab}" y="${y}" width="${sx(f.g['16'].pct) - lab}" height="11" rx="3" fill="${c16}"/>
@@ -214,6 +216,7 @@ function vistaHTML(id, v, k) {
   else if (v.tipo === 'ranking') cuerpo = rankingHTML(v);
   else if (v.tipo === 'kpi') cuerpo = kpiHTML(v);
   else if (v.tipo === 'barras_comunas') cuerpo = barrasComunasHTML(v, dom);
+  else if (v.tipo === 'ic') cuerpo = icSVG(v);
   else if (v.tipo === 'mapa') { const cs = Object.keys(v.cortes);
     cuerpo = `${cs.length > 1 ? `<div class="seg" data-mapa="${dom}" style="margin-bottom:8px">${cs.map((c, i) => `<button data-k="${c}" class="${i === cs.length - 1 ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="${dom}" class="map" style="height:420px"></div>`;
@@ -258,6 +261,26 @@ function barrasComunasHTML(v, dom) {
       document.getElementById(dom).innerHTML = barrasComunasSVG(v, BC_MET[dom]); }; }, 0);
   return `<div class="seg" data-bc="${dom}" style="margin-bottom:8px"><button data-k="hab" class="${BC_MET[dom] === 'hab' ? 'on' : ''}">Pesos por habitante al año</button><button data-k="mill" class="${BC_MET[dom] === 'mill' ? 'on' : ''}">Millones de $ por año</button></div>
     <div id="${dom}">${barrasComunasSVG(v, BC_MET[dom])}</div>`;
+}
+/* Puntos con intervalo de 95 % y referencia (revisión geovisual M6): cada fila, su estimación y su incertidumbre */
+function icSVG(v) {
+  const W = 640, LAB = 270, R = 60, row = 30, T = 26, H = T + v.items.length * row + 26;
+  const hi = Math.max(v.ref || 0, ...v.items.map(x => x[3] ?? x[1])) * 1.08, sx = x => LAB + (W - LAB - R) * x / hi;
+  const ink = cssv('--ink'), mute = cssv('--mute'), line = cssv('--line');
+  const COLK = {LIM: cssv('--acc'), PROV: '#9aa5b1', ANTES: '#9aa5b1', DESP: cssv('--acc')};
+  const e10 = 10 ** Math.floor(Math.log10(hi / 4)), st = [1, 2, 2.5, 5].map(q => q * e10).find(q => hi / q <= 6) || hi / 4;
+  let g = '';
+  for (let t = 0; t <= hi + 1e-9; t += st) g += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${T - 6}" y2="${H - 22}" stroke="${line}"/><text x="${sx(t)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, 'dec1')}</text>`;
+  if (v.ref != null) g += `<line x1="${sx(v.ref)}" x2="${sx(v.ref)}" y1="${T - 14}" y2="${H - 22}" stroke="${ink}" stroke-dasharray="4 3"/><text x="${sx(v.ref) + 4}" y="${T - 6}" fill="${ink}" font-size="10.5">${f(v.ref, 'dec1')} = sin efecto</text>`;
+  v.items.forEach(([n, val, lo, hiI, k], i) => { const y = T + i * row + row / 2, c = COLK[k] || COL(k);
+    const tip = `${n}: ${f(val, v.fmt)}${lo != null ? ` (IC 95 %: ${f(lo, v.fmt)} – ${f(hiI, v.fmt)})` : ''}`;
+    g += `<text x="0" y="${y + 4}" fill="${ink}" font-size="12">${partir(n, 42)[0]}${partir(n, 42).length > 1 ? '…' : ''}<title>${n}</title></text>`;
+    if (lo != null) g += `<line x1="${sx(lo)}" x2="${sx(hiI)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2.5" opacity=".75"><title>${tip}</title></line>
+      <line x1="${sx(lo)}" x2="${sx(lo)}" y1="${y - 5}" y2="${y + 5}" stroke="${c}" stroke-width="2"/><line x1="${sx(hiI)}" x2="${sx(hiI)}" y1="${y - 5}" y2="${y + 5}" stroke="${c}" stroke-width="2"/>`;
+    g += `<circle cx="${sx(val)}" cy="${y}" r="5.5" fill="${c}" stroke="${cssv('--card') || '#000'}" stroke-width="1"><title>${tip}</title></circle>
+      <text x="${W - 4}" y="${y + 4}" text-anchor="end" fill="${ink}" font-size="11.5" font-family="IBM Plex Mono">${f(val, v.fmt)}</text>`; });
+  const ley = v.leyenda ? `<div class="help" style="margin-top:4px">${Object.entries(v.leyenda).map(([k, t]) => `<span style="color:${COLK[k] || COL(k)}">●</span> ${t}`).join(' · ')} · línea: intervalo de 95 %</div>` : '';
+  return `<svg class="graf" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${v.titulo}">${g}</svg>${ley}`;
 }
 function kpiHTML(v) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${v.tarjetas.map(t => `
@@ -331,6 +354,19 @@ const encuadre = m => { GEOB = GEOB || L.geoJSON(GEO).getBounds();
 const fondoOscuro = () => document.documentElement.dataset.theme === 'dark' || document.documentElement.classList.contains('confoto');
 const capaFondo = m => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${fondoOscuro() ? 'Dark' : 'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
   {maxZoom: 16, attribution: 'Base: Esri · Comunas: INE'}).addTo(m);
+/* minimapa SVG de las comunas, coloreado por categoría (sin Leaflet): proyección equirectangular con cos(lat) */
+let MINIP = null;
+function miniMapa(d, cat, camb) {
+  if (!MINIP) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const k = Math.cos(-37 * Math.PI / 180);
+    const anillos = ft => ft.geometry.type === 'Polygon' ? [ft.geometry.coordinates] : ft.geometry.coordinates;
+    GEO.features.forEach(ft => anillos(ft).forEach(pol => pol[0].forEach(([lo, la]) => { x0 = Math.min(x0, lo * k); x1 = Math.max(x1, lo * k); y0 = Math.min(y0, la); y1 = Math.max(y1, la); })));
+    const W = 150, H = Math.round(W * (y1 - y0) / (x1 - x0));
+    MINIP = {W, H, path: ft => anillos(ft).map(pol => { const r_ = pol[0], paso = Math.max(1, Math.floor(r_.length / 60));
+      return 'M' + r_.filter((_, i) => i % paso === 0).map(([lo, la]) => `${((lo * k - x0) / (x1 - x0) * W).toFixed(1)},${((y1 - la) / (y1 - y0) * H).toFixed(1)}`).join('L') + 'Z'; }).join('')};
+  }
+  return `<svg viewBox="0 0 ${MINIP.W} ${MINIP.H}" width="100%">${GEO.features.map(ft => { const c = ft.properties.cut, ch = camb.has(c);
+    return `<path d="${MINIP.path(ft)}" fill="${cat(d[c]).color}" stroke="${ch ? '#fff' : 'rgba(255,255,255,.35)'}" stroke-width="${ch ? 1.6 : .4}"/>`; }).join('')}</svg>`;
+}
 function montarVistas() {
   PEND.forEach(({dom, v, corte}) => {
     const el = document.getElementById(dom); if (!el) return;
@@ -359,7 +395,16 @@ function montarVistas() {
           div.innerHTML = Object.keys(v.categorias).filter(k => usadas.has(k)).map(k => `<i style="background:${cat(k).color}"></i>${cat(k).nombre}`).join('<br>')
             + (camb.size ? `<br><i style="background:transparent;border:2px dashed #fff"></i>cambia según el flujo` : '');
           return div; };
-        ley.addTo(m); return;
+        ley.addTo(m);
+        // minimapas: un mapa chico por flujo, para ver de un vistazo qué cambia (revisión geovisual A3)
+        if (!el.parentElement.querySelector('.minis')) {
+          el.insertAdjacentHTML('afterend', `<div class="minis">${Object.keys(v.cortes).map(k => `<button class="mini" data-k="${k}">${miniMapa(v.cortes[k], cat, camb)}<span>${k}</span></button>`).join('')}</div>`);
+          el.parentElement.querySelector('.minis').onclick = e => { const b = e.target.closest('.mini'); if (!b) return;
+            const sg = document.querySelector(`[data-mapa="${dom}"]`);
+            if (sg) sg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === b.dataset.k)); pinta(b.dataset.k); };
+        }
+        el.parentElement.querySelectorAll('.mini').forEach(b => b.classList.toggle('on', b.dataset.k === c));
+        return;
       }
       const vals = Object.values(d).filter(x => x != null).sort((a, b) => a - b);
       const div_ = v.divergente || /signo/.test(v.fmt || '') && vals[0] < 0 && vals[vals.length - 1] > 0;

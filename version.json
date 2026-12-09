@@ -1,1 +1,1 @@
-{"version": 29, "datos": "2026-12-09", "cambio": "Revisión geovisual: explorador de flujos (curvas, grosor por clases, top N, alcance y clic en comuna), paletas aptas para daltonismo (viridis, PRGn, Okabe-Ito), comunidades rotuladas y comunas que cambian marcadas, ejes redondos y encuadre de mapas."}
+{"version": 30, "datos": "2026-12-09", "cambio": "Revisión geovisual, segunda tanda: efecto frontera con intervalos de 95 %, saldo migratorio por 1.000 habitantes, escala logarítmica en la vara común y minimapas por flujo en las comunidades."}
