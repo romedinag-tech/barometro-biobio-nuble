@@ -252,3 +252,17 @@ html.confoto{--acc:#e8c468}
 .mini{border:1px solid var(--line);background:transparent;border-radius:8px;padding:4px;cursor:pointer;color:var(--ink)}
 .mini span{display:block;font:500 11px var(--font-ui);margin-top:2px;text-align:center}
 .mini.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+/* celular (2026-12-09): gráfico por comuna desplazable, lupa con desplazamiento, márgenes y tipografía ajustados */
+@media (max-width:640px){
+  .desliza{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .desliza svg.graf{min-width:920px}
+  #lupa{padding:6px}#lupa .lcaja{padding:10px}#lupa #lcuerpo{overflow:auto}#lupa #lcuerpo svg{width:760px;max-width:none}
+  .wrap{padding:16px 10px 40px}
+  .vhead h2{font-size:23px}.mensaje{font-size:16px}.phead h3{font-size:17px}
+  .card{padding:12px}
+  .ctrls{gap:6px}.seg button{padding:6px 9px;font-size:12px}
+  #nav .brand{font-size:18px}
+  #portada .facts{gap:16px}#portada .fact b{font-size:24px}
+  .minis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .map{height:380px}
+}

@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 30;
+const V = 31;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -9,6 +9,9 @@ const REG = {'08': 'Biobío', '16': 'Ñuble'};
 const ESTADO = {base: 'medido', pendiente: 'en proceso', hub: 'pedido al hub', nueva: 'falta fuente', no: 'descartado'};
 const VISTA = {kpi: 'cifra', mapa: 'mapa', flujos: 'flujos', serie: 'serie', matriz: 'matriz', ranking: 'ranking', tabla: 'tabla'};
 const cssv = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+/* celular: los gráficos se dibujan con un ancho de diseño menor para que el texto quede legible al escalar */
+const MOVIL = () => innerWidth < 640;
+const ANCHO = w => MOVIL() ? Math.min(w, 380) : w;
 let E, VIN, GEO, IND, NOM = {}, CEN = {};
 /* {clave} → cifra calculada desde los datos (construye_indicadores.py → _cifras). Nunca cifras escritas a mano. */
 const T = s => s == null ? '' : String(s).replace(/\{([A-Za-z0-9_]+)\}/g, (m, k) => (IND._cifras && IND._cifras[k]) || m);
@@ -61,6 +64,7 @@ function nav(v) {
   document.querySelectorAll('.view').forEach(x => x.classList.remove('on'));
   document.querySelectorAll('#navbtns .vbtn').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   history.replaceState(null, '', v === 'portada' ? location.pathname : '#' + v);
+  const act = document.querySelector('#navbtns .vbtn.on'); if (act) act.scrollIntoView({inline: 'center', block: 'nearest'});
   fondoCapitulo(v);
   if (v === 'portada') { $('#portada').classList.add('on'); return; }
   if (v === 'panorama') { $('#v-panorama').classList.add('on'); panorama(); }
@@ -115,7 +119,7 @@ function p1HTML() {
 function p1barHTML() {
   const filas = VIN.relaciones.flatMap(r => Object.keys(r.cortes).sort().map(c => ({r, c, g: r.cortes[c].regiones})));
   // escala logarítmica (revisión geovisual M7): la universidad (37 %) ya no aplasta a trabajo y escuela (0,6–1,9 %)
-  const W = 640, row = 34, lab = 190, H = filas.length * row + 44, L0 = -1, L1 = 2;
+  const W = ANCHO(640), row = 34, lab = MOVIL() ? 118 : 190, H = filas.length * row + 44, L0 = -1, L1 = 2;
   const sx = v => lab + (W - lab - 70) * (Math.log10(Math.max(v, 0.1)) - L0) / (L1 - L0);
   const c08 = cssv('--r08'), c16 = cssv('--r16'), ink = cssv('--ink'), mute = cssv('--mute');
   return `<div class="card"><h3>Cuánto de cada región se vincula con la otra</h3>
@@ -149,7 +153,7 @@ function antesDespues() {
   ['escolar', 'migracion'].forEach(id => { const r = rel(id), c = Object.keys(r.cortes).sort();
     ['16', '08'].forEach(s => filas.push({lab: `${r.nombre} · ${REG[s]} → ${REG[s === '16' ? '08' : '16']}`, s,
       a: r.cortes[c[0]].regiones[s].pct, d: r.cortes[c[c.length - 1]].regiones[s].pct, ca: c[0], cd: c[c.length - 1]})); });
-  const max = Math.max(...filas.map(f => Math.max(f.a, f.d))) * 1.1, W = 620, lab = 210, row = 40;
+  const max = Math.max(...filas.map(f => Math.max(f.a, f.d))) * 1.1, W = ANCHO(620), lab = MOVIL() ? 150 : 210, row = 40;
   const sx = v => lab + (W - lab - 80) * v / max, ink = cssv('--ink'), mute = cssv('--mute');
   const svg = `<svg class="graf" viewBox="0 0 ${W} ${filas.length * row + 26}" width="100%" role="img" aria-label="Antes y después">
     ${filas.map((f, i) => { const y = 24 + i * row, col = cssv('--r' + f.s); return `
@@ -260,11 +264,11 @@ function barrasComunasHTML(v, dom) {
       seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       document.getElementById(dom).innerHTML = barrasComunasSVG(v, BC_MET[dom]); }; }, 0);
   return `<div class="seg" data-bc="${dom}" style="margin-bottom:8px"><button data-k="hab" class="${BC_MET[dom] === 'hab' ? 'on' : ''}">Pesos por habitante al año</button><button data-k="mill" class="${BC_MET[dom] === 'mill' ? 'on' : ''}">Millones de $ por año</button></div>
-    <div id="${dom}">${barrasComunasSVG(v, BC_MET[dom])}</div>`;
+    <div id="${dom}" class="desliza">${barrasComunasSVG(v, BC_MET[dom])}</div>${MOVIL() ? '<p class="help">Deslice el gráfico hacia el lado para ver todas las comunas.</p>' : ''}`;
 }
 /* Puntos con intervalo de 95 % y referencia (revisión geovisual M6): cada fila, su estimación y su incertidumbre */
 function icSVG(v) {
-  const W = 640, LAB = 270, R = 60, row = 30, T = 26, H = T + v.items.length * row + 26;
+  const W = ANCHO(640), LAB = MOVIL() ? 150 : 270, R = 48, row = 30, T = 26, H = T + v.items.length * row + 26, NC = MOVIL() ? 22 : 42;
   const hi = Math.max(v.ref || 0, ...v.items.map(x => x[3] ?? x[1])) * 1.08, sx = x => LAB + (W - LAB - R) * x / hi;
   const ink = cssv('--ink'), mute = cssv('--mute'), line = cssv('--line');
   const COLK = {LIM: cssv('--acc'), PROV: '#9aa5b1', ANTES: '#9aa5b1', DESP: cssv('--acc')};
@@ -274,7 +278,7 @@ function icSVG(v) {
   if (v.ref != null) g += `<line x1="${sx(v.ref)}" x2="${sx(v.ref)}" y1="${T - 14}" y2="${H - 22}" stroke="${ink}" stroke-dasharray="4 3"/><text x="${sx(v.ref) + 4}" y="${T - 6}" fill="${ink}" font-size="10.5">${f(v.ref, 'dec1')} = sin efecto</text>`;
   v.items.forEach(([n, val, lo, hiI, k], i) => { const y = T + i * row + row / 2, c = COLK[k] || COL(k);
     const tip = `${n}: ${f(val, v.fmt)}${lo != null ? ` (IC 95 %: ${f(lo, v.fmt)} – ${f(hiI, v.fmt)})` : ''}`;
-    g += `<text x="0" y="${y + 4}" fill="${ink}" font-size="12">${partir(n, 42)[0]}${partir(n, 42).length > 1 ? '…' : ''}<title>${n}</title></text>`;
+    g += `<text x="0" y="${y + 4}" fill="${ink}" font-size="12">${partir(n, NC)[0]}${partir(n, NC).length > 1 ? '…' : ''}<title>${n}</title></text>`;
     if (lo != null) g += `<line x1="${sx(lo)}" x2="${sx(hiI)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2.5" opacity=".75"><title>${tip}</title></line>
       <line x1="${sx(lo)}" x2="${sx(lo)}" y1="${y - 5}" y2="${y + 5}" stroke="${c}" stroke-width="2"/><line x1="${sx(hiI)}" x2="${sx(hiI)}" y1="${y - 5}" y2="${y + 5}" stroke="${c}" stroke-width="2"/>`;
     g += `<circle cx="${sx(val)}" cy="${y}" r="5.5" fill="${c}" stroke="${cssv('--card') || '#000'}" stroke-width="1"><title>${tip}</title></circle>
@@ -296,10 +300,10 @@ function partir(s, n) {   // corta un rótulo en líneas de hasta n caracteres, 
   if (cur) out.push(cur); return out;
 }
 function rankingHTML(v) {
-  const max = Math.max(...v.items.map(x => Math.abs(x[1]))) || 1, W = 640, LAB = 300, VAL = 66, B0 = LAB + VAL + 8, BW = W - B0 - 6;
+  const max = Math.max(...v.items.map(x => Math.abs(x[1]))) || 1, W = ANCHO(640), LAB = MOVIL() ? 190 : 300, VAL = MOVIL() ? 54 : 66, B0 = LAB + VAL + 8, BW = W - B0 - 6, NC = MOVIL() ? 24 : 44;
   const ink = cssv('--ink'), mute = cssv('--mute'), acc = cssv('--acc'), pid = 'rk' + (++RK);
   let y = 6;
-  const filas = v.items.map(([n, val, k]) => { const ls = partir(n, ico(n) ? 41 : 44).slice(0, 3), h = Math.max(24, ls.length * 15 + 9), y0 = y; y += h;
+  const filas = v.items.map(([n, val, k]) => { const ls = partir(n, ico(n) ? NC - 3 : NC).slice(0, 3), h = Math.max(24, ls.length * 15 + 9), y0 = y; y += h;
     const w = Math.max(1.5, BW * Math.abs(val) / max), cy = y0 + h / 2, neg = val < 0;
     return `${k === 'BB' ? `<rect x="0" y="${y0}" width="${W}" height="${h}" fill="${acc}" opacity=".09" rx="4"/>` : ''}
       <line x1="0" x2="${W}" y1="${y0 + h}" y2="${y0 + h}" stroke="${cssv('--line')}"/>
@@ -315,7 +319,7 @@ function serieSVG(v) {
   const FIJO = ['08', '16', 'BB', 'CL']; let kx = 0;           // claves sin color propio: paleta en orden, sin repetir dentro del gráfico
   const CS = Object.fromEntries(v.series.map(s => [s.clave, FIJO.includes(s.clave) ? COL(s.clave) : PAL_EXTRA[kx++ % PAL_EXTRA.length]]));
   const colS = s => CS[s.clave];
-  const W = 620, H = 250, L = 56, R = 16, T = 12, B = 28;
+  const W = ANCHO(620), H = MOVIL() ? 230 : 250, L = MOVIL() ? 46 : 56, R = 12, T = 12, B = 28;
   const pts = v.series.flatMap(s => s.puntos), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
   // marcas redondas; el cero sólo se fuerza si los datos lo rozan (tasas e índices altos no se aplastan); % tope 100
@@ -327,7 +331,7 @@ function serieSVG(v) {
   const sx = x => L + (W - L - R) * (x - x0) / Math.max(1, x1 - x0), sy = y => T + (H - T - B) * (1 - (y - y0) / (y1 - y0 || 1));
   const mute = cssv('--mute'), line = cssv('--line');
   const ticks = []; for (let t = y0; t <= y1 + st / 1e6; t += st) ticks.push(t);
-  const paso = x1 - x0 > 12 ? 3 : x1 - x0 > 6 ? 2 : 1, anios = [];
+  const paso = (x1 - x0) / (MOVIL() ? 5 : 1) > 12 ? 3 * (MOVIL() ? 2 : 1) : x1 - x0 > 6 ? (MOVIL() ? 3 : 2) : 1, anios = [];
   for (let x = x0; x <= x1; x += paso) anios.push(x);
   const tf = st < 0.1 ? 'dec2' : st < 1 ? 'dec1' : 'num';   // los decimales del eje los dicta el paso, no el dato
   const corte = v.corte && v.corte >= x0 && v.corte < x1 ? `<line x1="${sx(v.corte + .5)}" x2="${sx(v.corte + .5)}" y1="${T}" y2="${H - B}" stroke="${mute}" stroke-dasharray="4 4"/>
@@ -578,7 +582,7 @@ function ccTerr(reg, a, todo) {   // suma comunal de las comunas de una región;
   return CC.met === 'hab' ? m * 1e6 / pob : m;
 }
 function ccGrafico(series, alto = 210) {   // series: [{nombre, color, puntos:[[a,v]], tipo:'barra'|'linea', guion}]
-  const d = ccD(), W = 560, H = alto, L = 62, R = 10, T = 14, B = 24, a0 = d.anios[0], a1 = d.anios[d.anios.length - 1];
+  const d = ccD(), W = ANCHO(560), H = alto, L = 62, R = 10, T = 14, B = 24, a0 = d.anios[0], a1 = d.anios[d.anios.length - 1];
   const ys = series.flatMap(s => s.puntos.map(p => p[1])).filter(v => v != null), ym = Math.max(1, ...ys);
   const e10 = 10 ** Math.floor(Math.log10(ym / 4)), paso = [1, 2, 2.5, 5, 10].map(k => k * e10).find(s => s * 4 >= ym), y1 = paso * 4;
   const sx = a => L + (W - L - R) * (a - a0 + .5) / (a1 - a0 + 1), sy = v => T + (H - T - B) * (1 - v / y1), bw = (W - L - R) / (a1 - a0 + 1) * .7;
@@ -819,3 +823,7 @@ document.addEventListener('click', ev => {
   abreLupa(svg);
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') cierraLupa(); });
+
+/* al girar el teléfono o cruzar el umbral de 640 px, se redibuja la vista con el ancho de diseño que corresponde */
+let ERA_MOVIL = MOVIL();
+window.addEventListener('resize', () => { if (MOVIL() !== ERA_MOVIL) { ERA_MOVIL = MOVIL(); nav(location.hash.slice(1) || 'portada'); } });
