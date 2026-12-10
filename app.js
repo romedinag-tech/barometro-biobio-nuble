@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 39;
+const V = 41;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -154,7 +154,7 @@ function antesDespues() {
     ['16', '08'].forEach(s => filas.push({lab: `${r.nombre} · ${REG[s]} → ${REG[s === '16' ? '08' : '16']}`, s,
       a: r.cortes[c[0]].regiones[s].pct, d: r.cortes[c[c.length - 1]].regiones[s].pct, ca: c[0], cd: c[c.length - 1]})); });
   const max = Math.max(...filas.map(f => Math.max(f.a, f.d))) * 1.1, W = ANCHO(620), lab = MOVIL() ? 150 : 210, row = 40;
-  const sx = v => lab + (W - lab - 80) * v / max, ink = cssv('--ink'), mute = cssv('--mute');
+  const sx = v => lab + (W - lab - (MOVIL() ? 112 : 80)) * v / max, ink = cssv('--ink'), mute = cssv('--mute');
   const svg = `<svg class="graf" viewBox="0 0 ${W} ${filas.length * row + 26}" width="100%" role="img" aria-label="Antes y después">
     ${filas.map((f, i) => { const y = 24 + i * row, col = cssv('--r' + f.s); return `
       <text x="0" y="${y + 4}" fill="${ink}" font-size="12.5">${f.lab}</text>
@@ -277,7 +277,8 @@ function icSVG(v) {
   const e10 = 10 ** Math.floor(Math.log10(hi / 4)), st = [1, 2, 2.5, 5].map(q => q * e10).find(q => hi / q <= 6) || hi / 4;
   let g = '';
   for (let t = 0; t <= hi + 1e-9; t += st) g += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${T - 6}" y2="${H - 22}" stroke="${line}"/><text x="${sx(t)}" y="${H - 8}" text-anchor="middle" fill="${mute}" font-size="10.5" font-family="IBM Plex Mono">${f(t, 'dec1')}</text>`;
-  if (v.ref != null) g += `<line x1="${sx(v.ref)}" x2="${sx(v.ref)}" y1="${T - 14}" y2="${H - 22}" stroke="${ink}" stroke-dasharray="4 3"/><text x="${sx(v.ref) + 4}" y="${T - 6}" fill="${ink}" font-size="10.5">${f(v.ref, 'dec1')} = sin efecto</text>`;
+  if (v.ref != null) { const der = sx(v.ref) > W - 110;   // el rótulo de la referencia no se sale del gráfico
+    g += `<line x1="${sx(v.ref)}" x2="${sx(v.ref)}" y1="${T - 14}" y2="${H - 22}" stroke="${ink}" stroke-dasharray="4 3"/><text x="${sx(v.ref) + (der ? -4 : 4)}" y="${T - 6}" text-anchor="${der ? 'end' : 'start'}" fill="${ink}" font-size="10.5">${f(v.ref, 'dec1')} = sin efecto</text>`; }
   v.items.forEach(([n, val, lo, hiI, k], i) => { const y = T + i * row + row / 2, c = COLK[k] || COL(k);
     const tip = `${n}: ${f(val, v.fmt)}${lo != null ? ` (IC 95 %: ${f(lo, v.fmt)} – ${f(hiI, v.fmt)})` : ''}`;
     g += `<text x="0" y="${y + 4}" fill="${ink}" font-size="12">${partir(n, NC)[0]}${partir(n, NC).length > 1 ? '…' : ''}<title>${n}</title></text>`;
@@ -325,7 +326,7 @@ const COLOR_RUBRO = {'Agricultura y silvicultura': '#e8c468', 'Comercio': '#6cb6
   'Finanzas y seguros': '#e15759', 'Información y comunic.': '#4e79a7', 'Electricidad y gas': '#f1ce63', 'Agua y desechos': '#86bcb6',
   'Minería': '#9c755f', 'Artes y recreación': '#d37295', 'Hogares empleadores': '#a0cbe8', 'Org. extraterritoriales': '#8cd17d'};
 function carreraHTML(v, dom) {
-  const A = v.anios, top = v.top || 12, RH = 32;
+  const A = v.anios, top = v.top || 12, RH = MOVIL() ? 46 : 32;   // en celular, nombre arriba y barra abajo
   // mismo aspecto que el ranking: barra en el color de la región; sólo se mueven las filas
   const colR = cssv(v.clave === '08' ? '--r08' : '--r16'), col = new Map(v.series.map(s_ => [s_.nombre, colR]));
   const max = Math.max(...v.series.flatMap(s_ => s_.pct.filter(x => x != null)));
