@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 41;
+const V = 42;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -434,7 +434,7 @@ function serieSVG(v) {
     ${v.series.map(s => `<polyline fill="none" stroke="${colS(s)}" stroke-width="${s.guion ? 1.6 : 2.4}" ${s.guion ? 'stroke-dasharray="5 4"' : ''} points="${s.puntos.map(p => sx(p[0]) + ',' + sy(p[1])).join(' ')}"/>
       ${s.puntos.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="3" fill="${colS(s)}"><title>${s.nombre} ${p[0]}: ${f(p[1], v.fmt)}</title></circle>`).join('')}`).join('')}
   </svg><div class="help" style="margin-top:4px">${v.series.map(s => { const u = s.puntos[s.puntos.length - 1];
-    return `<span style="color:${colS(s)}">●</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
+    return `<span style="color:${colS(s)}">${s.guion ? '╌' : '●'}</span> ${s.nombre} (${f(u[1], v.fmt)} en ${u[0]})`; }).join(' · ')}</div>`;
 }
 const MAPAS = {};
 /* Paletas (revisión geovisual del 2026-12-09): azul y rojo sólo para las regiones; secuencial viridis y divergente
@@ -501,7 +501,8 @@ function montarVistas() {
         el.parentElement.querySelectorAll('.mini').forEach(b => b.classList.toggle('on', b.dataset.k === c));
         return;
       }
-      const vals = Object.values(d).filter(x => x != null).sort((a, b) => a - b);
+      const propios = Object.values(d).filter(x => x != null);   // escala_comun: mismos tramos en todos los períodos
+      const vals = (v.escala_comun ? Object.values(v.cortes).flatMap(o => Object.values(o)).filter(x => x != null) : [...propios]).sort((a, b) => a - b);
       const div_ = v.divergente || /signo/.test(v.fmt || '') && vals[0] < 0 && vals[vals.length - 1] > 0;
       let cortes, rampa;
       if (div_) { const mx = Math.max(...vals.map(Math.abs)); cortes = [-mx / 2, -mx / 10, mx / 10, mx / 2].map(sig2); rampa = PRGN; }
@@ -512,7 +513,7 @@ function montarVistas() {
         onEachFeature: (ft, l) => l.bindTooltip(`<b>${ft.properties.nombre}</b><br>${f(d[ft.properties.cut], v.fmt)} ${v.unidad || ''}`, {sticky: true})}).addTo(m);
       ley = L.control({position: 'bottomright'});
       ley.onAdd = () => { const div = L.DomUtil.create('div', 'legend');
-        const lims = [vals[0], ...cortes, vals[vals.length - 1]], n = rampa.map((_, i) => vals.filter(x => clase(x) === i).length);
+        const lims = [vals[0], ...cortes, vals[vals.length - 1]], n = rampa.map((_, i) => propios.filter(x => clase(x) === i).length);
         div.innerHTML = `<b>${v.unidad || ''}</b><br>` + rampa.map((r, i) => n[i] ? `<i style="background:${r}"></i>${f(i ? lims[i] : vals[0], v.fmt)} a ${f(i < 4 ? lims[i + 1] : vals[vals.length - 1], v.fmt)} <span style="opacity:.7">(${n[i]})</span>` : '').filter(Boolean).join('<br>');
         return div; };
       ley.addTo(m);
