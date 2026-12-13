@@ -1,7 +1,7 @@
 /* Portal Barómetro Biobío–Ñuble · esqueleto v1.
    Datos: data/estructura.json (arquitectura), data/vinculos.json y data/comunas.geojson (hechos por motor/construye_datos.py).
    Sólo agregados; los pares con menos de 5 personas no vienen en los datos. */
-const V = 45;
+const V = 46;
 const $ = s => document.querySelector(s);
 const fmt = n => n == null ? 's/d' : n.toLocaleString('es-CL');
 const pct = n => n == null ? 's/d' : n.toLocaleString('es-CL', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + ' %';
@@ -86,7 +86,7 @@ function fichas(id, filtro = () => true) {
   return `<div class="grid g4">${m.indicadores.filter(filtro).map(i => `
     <div class="icard"><div class="top"><div><span class="id">${i.id}</span><br><b>${i.nombre}</b></div>
       <span class="badge ${i.estado}">${ESTADO[i.estado]}</span></div>
-      ${i.nota ? `<p>${i.nota}</p>` : ''}${i.fuente ? `<p>Fuente: ${i.fuente}</p>` : ''}
+      ${i.nota ? `<p>${T(i.nota)}</p>` : ''}${i.fuente ? `<p>Fuente: ${i.fuente}</p>` : ''}
       <div class="tags"><span class="tag">${VISTA[i.vista]}</span>${i.antes_despues ? '<span class="tag">antes / después de 2018</span>' : ''}</div>
     </div>`).join('')}</div>`;
 }
